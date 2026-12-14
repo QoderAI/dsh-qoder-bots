@@ -75,6 +75,7 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
     )
   }
   function Roster({
+    Portal,
     dash,
     bot,
     choose,
@@ -211,7 +212,7 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
       </div>
     )
     return overlay ? (
-      <Dialog title="Bots" className="qb-drawer" onClose={close}>
+      <Dialog Portal={Portal} title="Bots" className="qb-drawer" onClose={close}>
         {body}
       </Dialog>
     ) : (
@@ -221,6 +222,7 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
     )
   }
   function QuickFind({
+    Portal,
     panels,
     go,
     bots,
@@ -286,7 +288,7 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
       }
     }
     return (
-      <Dialog title="快速查找" className="qb-palette" onClose={onClose}>
+      <Dialog Portal={Portal} title="快速查找" className="qb-palette" onClose={onClose}>
         <SearchBox
           data-initial=""
           label="搜索任务、Bot 或操作"

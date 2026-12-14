@@ -123,7 +123,7 @@ export function controls(React) {
       </label>
     )
   }
-  function Environment({ dash, onClose, refresh, useDraft, notify }) {
+  function Environment({ Portal, dash, onClose, refresh, useDraft, notify }) {
     const [query, search] = React.useState(''),
       [busy, setBusy] = React.useState(false),
       [error, setError] = React.useState('')
@@ -162,7 +162,7 @@ export function controls(React) {
       }
     }
     return (
-      <Dialog title="选择云电脑" onClose={onClose} busy={busy}>
+      <Dialog Portal={Portal} title="选择云电脑" onClose={onClose} busy={busy}>
         <div className="qb-modal-body">
           <p>仅影响之后创建的任务。已绑定专用环境的 Bot 继续使用其指定环境。</p>
           <SearchBox

@@ -134,7 +134,7 @@ export function makePreview(React, fileUrl, RichText) {
               onError={() => fail(true)}
             />
           </button>
-          <dialog ref={dialog} aria-label="图片预览">
+          <dialog ref={dialog} data-window-drag-exclude="" aria-label="图片预览">
             <button type="button" autoFocus onClick={() => dialog.current.close()}>
               关闭
             </button>

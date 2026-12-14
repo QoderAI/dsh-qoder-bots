@@ -18,6 +18,11 @@ export function availableName(base, bots) {
   return name
 }
 
+// A send can bind the first session before the next dashboard refresh.
+export function latestBot(current, update) {
+  return current && update?.id === current.id && update.version >= (current.version ?? 0) ? update : current
+}
+
 export function taskItems(tasks, pins, query = '', filter = 'all', sort = 'recent') {
   const q = query.trim().toLowerCase()
   const rank = (t) => Date.parse(t.updated_at || t.created_at) || 0

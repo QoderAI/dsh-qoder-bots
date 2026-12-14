@@ -990,6 +990,7 @@
     return new Promise((resolve) => {
       const dialog = document.createElement("dialog");
       dialog.className = "qb-confirm";
+      dialog.setAttribute("data-window-drag-exclude", "");
       dialog.setAttribute("aria-label", title);
       const heading2 = document.createElement("strong");
       heading2.textContent = title;
@@ -1107,7 +1108,7 @@
         }
       ));
     }
-    function Environment({ dash, onClose, refresh, useDraft, notify }) {
+    function Environment({ Portal, dash, onClose, refresh, useDraft, notify }) {
       const [query, search] = React.useState(""), [busy, setBusy] = React.useState(false), [error2, setError] = React.useState("");
       const [recent, remember] = useDraft("recent-env");
       const current = dash.activeSelection?.environmentId;
@@ -1135,7 +1136,7 @@
           setBusy(false);
         }
       };
-      return /* @__PURE__ */ React.createElement(Dialog, { title: "\u9009\u62E9\u4E91\u7535\u8111", onClose, busy }, /* @__PURE__ */ React.createElement("div", { className: "qb-modal-body" }, /* @__PURE__ */ React.createElement("p", null, "\u4EC5\u5F71\u54CD\u4E4B\u540E\u521B\u5EFA\u7684\u4EFB\u52A1\u3002\u5DF2\u7ED1\u5B9A\u4E13\u7528\u73AF\u5883\u7684 Bot \u7EE7\u7EED\u4F7F\u7528\u5176\u6307\u5B9A\u73AF\u5883\u3002"), /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement(Dialog, { Portal, title: "\u9009\u62E9\u4E91\u7535\u8111", onClose, busy }, /* @__PURE__ */ React.createElement("div", { className: "qb-modal-body" }, /* @__PURE__ */ React.createElement("p", null, "\u4EC5\u5F71\u54CD\u4E4B\u540E\u521B\u5EFA\u7684\u4EFB\u52A1\u3002\u5DF2\u7ED1\u5B9A\u4E13\u7528\u73AF\u5883\u7684 Bot \u7EE7\u7EED\u4F7F\u7528\u5176\u6307\u5B9A\u73AF\u5883\u3002"), /* @__PURE__ */ React.createElement(
         SearchBox,
         {
           label: "\u67E5\u627E\u4E91\u7535\u8111",
@@ -1187,6 +1188,9 @@
       name = base2.slice(0, 64 - suffix.length) + suffix;
     }
     return name;
+  }
+  function latestBot(current, update) {
+    return current && update?.id === current.id && update.version >= (current.version ?? 0) ? update : current;
   }
   function taskItems(tasks, pins, query = "", filter = "all", sort = "recent") {
     const q = query.trim().toLowerCase();
@@ -1308,6 +1312,7 @@
       ));
     }
     function Roster({
+      Portal,
       dash,
       bot,
       choose,
@@ -1387,9 +1392,10 @@
         /* @__PURE__ */ React.createElement("span", null, bot.primarySessionId === t.id ? "\u4E3B\u4EFB\u52A1" : t.title || t.id),
         t.status === "running" && /* @__PURE__ */ React.createElement("span", { className: "qb-running" }, "\u6267\u884C\u4E2D")
       )), !items.length && /* @__PURE__ */ React.createElement("small", { className: "qb-rail-info" }, taskError ? "\u672A\u80FD\u52A0\u8F7D\u6700\u8FD1\u4EFB\u52A1" : loading ? "\u6B63\u5728\u8BFB\u53D6\u2026" : "\u5C1A\u65E0\u4EFB\u52A1\u8BB0\u5F55"), /* @__PURE__ */ React.createElement(Action, { className: "qb-all-tasks", onClick: () => go("tasks") }, "\u5168\u90E8\u4EFB\u52A1", /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", size: 14 })))), dash?.configured && /* @__PURE__ */ React.createElement("button", { className: "qb-env", "aria-label": "\u9009\u62E9\u4E91\u7535\u8111", onClick: () => show("env") }, /* @__PURE__ */ React.createElement(Icon, { name: "Cloud", size: 19 }), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("small", null, "\u65B0\u4EFB\u52A1\u9ED8\u8BA4\u73AF\u5883"), /* @__PURE__ */ React.createElement("b", null, env?.name || "\u9009\u62E9\u4E91\u7535\u8111")), /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", size: 14 })));
-      return overlay ? /* @__PURE__ */ React.createElement(Dialog, { title: "Bots", className: "qb-drawer", onClose: close }, body) : /* @__PURE__ */ React.createElement("aside", { className: "qb-rail", "aria-label": "Bot \u548C\u6700\u8FD1\u4EFB\u52A1" }, body);
+      return overlay ? /* @__PURE__ */ React.createElement(Dialog, { Portal, title: "Bots", className: "qb-drawer", onClose: close }, body) : /* @__PURE__ */ React.createElement("aside", { className: "qb-rail", "aria-label": "Bot \u548C\u6700\u8FD1\u4EFB\u52A1" }, body);
     }
     function QuickFind({
+      Portal,
       panels,
       go,
       bots,
@@ -1449,7 +1455,7 @@
           opt.run();
         }
       };
-      return /* @__PURE__ */ React.createElement(Dialog, { title: "\u5FEB\u901F\u67E5\u627E", className: "qb-palette", onClose }, /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement(Dialog, { Portal, title: "\u5FEB\u901F\u67E5\u627E", className: "qb-palette", onClose }, /* @__PURE__ */ React.createElement(
         SearchBox,
         {
           "data-initial": "",
@@ -7249,6 +7255,7 @@
   function enlargeTable(table2) {
     const dialog = document.createElement("dialog");
     dialog.className = "qb-wide";
+    dialog.setAttribute("data-window-drag-exclude", "");
     dialog.setAttribute("aria-label", "\u8868\u683C\u9884\u89C8");
     const close = document.createElement("button");
     close.textContent = "\u5173\u95ED";
@@ -7621,6 +7628,7 @@
         adopted,
         scope,
         status,
+        missingApproval,
         problem,
         bot,
         openTask,
@@ -7679,7 +7687,7 @@
           });
           edit(null);
           setFiles([]);
-          onSubmit(sent.userEventId || Date.now());
+          onSubmit(sent);
           await Promise.all([poll(), reloadTasks()]);
         } catch (err) {
           notify("err", bot.name + " \u53D1\u9001\u6307\u4EE4\u5931\u8D25 \xB7 " + err.message);
@@ -7694,7 +7702,7 @@
         try {
           await apiAction("interruptBotTurn", { botId: bot.id, remoteSessionId: taskId });
           notify("ok", "\u5DF2\u8BF7\u6C42\u505C\u6B62\u5F53\u524D\u4EFB\u52A1");
-          await poll();
+          await Promise.all([poll(), reloadTasks()]);
         } catch (err) {
           notify("err", err.message);
         } finally {
@@ -7785,12 +7793,12 @@
               e.target.value = "";
             }
           }
-        )), /* @__PURE__ */ React.createElement("small", null, status === "needs_approval" ? "\u8BF7\u5148\u5904\u7406\u5BA1\u6279" : busy ? "\u6267\u884C\u7ED3\u675F\u540E\u53EF\u53D1\u9001" : "Shift + Enter \u6362\u884C"), sending ? /* @__PURE__ */ React.createElement("button", { disabled: true }, "\u53D1\u9001\u4E2D\u2026") : busy ? /* @__PURE__ */ React.createElement(
+        )), /* @__PURE__ */ React.createElement("small", null, status === "needs_approval" ? "\u8BF7\u5148\u5904\u7406\u5BA1\u6279" : busy ? "\u6267\u884C\u7ED3\u675F\u540E\u53EF\u53D1\u9001" : "Shift + Enter \u6362\u884C"), sending ? /* @__PURE__ */ React.createElement("button", { disabled: true }, "\u53D1\u9001\u4E2D\u2026") : busy || missingApproval ? /* @__PURE__ */ React.createElement(
           Action,
           {
             icon: "Square",
             "data-testid": "qoder-bot-stop-btn",
-            disabled: stopping === scope,
+            disabled: !taskId || stopping === scope,
             className: "qb-danger",
             onClick: interrupt
           },
@@ -8215,6 +8223,17 @@
   // src/ui/memory.jsx
   function memoryPanel(React, api, useDraft, usePolling, confirmAction2, ui) {
     const { Action, RichText, Notice, SearchBox } = ui;
+    function HistoryVersion({ version, store, memory, saving, load }) {
+      const [open, setOpen] = React.useState(false);
+      const needsContent = !version.unavailable && version.content == null;
+      const [detail, retry, error2] = usePolling(
+        open && needsContent && version.id,
+        (signal) => api("readMemoryVersion", { memoryStoreId: store, memoryId: memory, versionId: version.id }, signal),
+        () => 0
+      );
+      const content = version.content ?? detail?.content;
+      return /* @__PURE__ */ React.createElement("details", { onToggle: (e) => setOpen(e.currentTarget.open) }, /* @__PURE__ */ React.createElement("summary", null, new Date(version.time).toLocaleString(), " \xB7 ", version.session || version.source || "\u6765\u6E90\u672A\u77E5"), error2 ? /* @__PURE__ */ React.createElement("button", { type: "button", onClick: retry }, "\u7248\u672C\u6B63\u6587\u52A0\u8F7D\u5931\u8D25\uFF0C\u91CD\u8BD5") : needsContent && !detail ? /* @__PURE__ */ React.createElement("p", { role: "status" }, "\u6B63\u5728\u8BFB\u53D6\u7248\u672C\u6B63\u6587\u2026") : content == null ? /* @__PURE__ */ React.createElement("p", null, "\u6B64\u7248\u672C\u5185\u5BB9\u4E0D\u53EF\u7528") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("pre", null, content || "\uFF08\u7A7A\u6587\u4EF6\uFF09"), /* @__PURE__ */ React.createElement("button", { type: "button", disabled: saving, onClick: () => load(content) }, "\u8F7D\u5165\u4E3A\u8349\u7A3F")));
+    }
     function Editor({ bot, store, entry, saved, notify, saving, setSaving }) {
       const fresh = !entry;
       const key = "memory." + bot.id + "." + store + "." + (entry?.id || "new");
@@ -8339,17 +8358,20 @@
           },
           saving ? "\u4FDD\u5B58\u4E2D\u2026" : "\u4FDD\u5B58\u8BB0\u5FC6"
         )),
-        showVersions && /* @__PURE__ */ React.createElement("div", null, historyError ? /* @__PURE__ */ React.createElement("button", { onClick: fetchHistory }, "\u7248\u672C\u52A0\u8F7D\u5931\u8D25\uFF0C\u91CD\u8BD5") : !history ? "\u8BFB\u53D6\u4E2D\u2026" : history.versions.length === 0 ? "\u6682\u65E0\u7248\u672C" : history.versions.map((v2) => /* @__PURE__ */ React.createElement("details", { key: v2.id }, /* @__PURE__ */ React.createElement("summary", null, new Date(v2.time).toLocaleString(), " \xB7 ", v2.session || v2.source || "\u6765\u6E90\u672A\u77E5"), /* @__PURE__ */ React.createElement("pre", null, v2.content ?? "\u6B64\u7248\u672C\u5185\u5BB9\u4E0D\u53EF\u7528"), v2.content != null && /* @__PURE__ */ React.createElement(
-          "button",
+        showVersions && /* @__PURE__ */ React.createElement("div", null, historyError ? /* @__PURE__ */ React.createElement("button", { onClick: fetchHistory }, "\u7248\u672C\u52A0\u8F7D\u5931\u8D25\uFF0C\u91CD\u8BD5") : !history ? "\u8BFB\u53D6\u4E2D\u2026" : history.versions.length === 0 ? "\u6682\u65E0\u7248\u672C" : history.versions.map((v2) => /* @__PURE__ */ React.createElement(
+          HistoryVersion,
           {
-            disabled: saving,
-            onClick: async () => {
+            key: v2.id,
+            version: v2,
+            store,
+            memory: entry.id,
+            saving,
+            load: async (content) => {
               if (!dirty || await confirmAction2("\u66FF\u6362\u5F53\u524D\u8349\u7A3F\uFF1F", "\u4FDD\u5B58\u540E\u624D\u4F1A\u5199\u5165\u8BB0\u5FC6\u5E93\u3002"))
-                edit(v2.content);
+                edit(content);
             }
-          },
-          "\u8F7D\u5165\u4E3A\u8349\u7A3F"
-        )))),
+          }
+        ))),
         /* @__PURE__ */ React.createElement("div", { className: "qb-tabs", role: "group", "aria-label": "\u8BB0\u5FC6\u89C6\u56FE" }, ["\u7F16\u8F91", "\u9884\u89C8", "\u5DEE\u5F02"].map((m2) => /* @__PURE__ */ React.createElement("button", { key: m2, "aria-pressed": mode === m2, onClick: () => setMode(m2) }, m2))),
         mode === "\u9884\u89C8" ? /* @__PURE__ */ React.createElement("div", { className: "qb-memory-view" }, /* @__PURE__ */ React.createElement(RichText, { text: value || "\u8FD8\u6CA1\u6709\u5185\u5BB9" })) : mode === "\u5DEE\u5F02" ? /* @__PURE__ */ React.createElement("div", { className: "qb-memory-view" }, value === (detail?.content || "") ? /* @__PURE__ */ React.createElement("small", null, "\u4E0E\u5F53\u524D\u7248\u672C\u4E00\u81F4") : /* @__PURE__ */ React.createElement("pre", null, diffLines(detail?.content || "", value).map((d2, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: d2.added ? "qb-added" : d2.removed ? "qb-removed" : "" }, d2.value)))) : /* @__PURE__ */ React.createElement(
           "textarea",
@@ -9589,7 +9611,7 @@
               onError: () => fail(true)
             }
           )
-        ), /* @__PURE__ */ React.createElement("dialog", { ref: dialog, "aria-label": "\u56FE\u7247\u9884\u89C8" }, /* @__PURE__ */ React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialog.current.close() }, "\u5173\u95ED"), /* @__PURE__ */ React.createElement("img", { alt: item.filename, src })));
+        ), /* @__PURE__ */ React.createElement("dialog", { ref: dialog, "data-window-drag-exclude": "", "aria-label": "\u56FE\u7247\u9884\u89C8" }, /* @__PURE__ */ React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialog.current.close() }, "\u5173\u95ED"), /* @__PURE__ */ React.createElement("img", { alt: item.filename, src })));
       if (kind === "download" || large)
         return /* @__PURE__ */ React.createElement("small", null, large ? "\u6587\u4EF6\u8D85\u8FC7 1 MB\uFF0C" : "\u6B64\u683C\u5F0F\u6682\u4E0D\u652F\u6301\u9884\u89C8\uFF0C", "\u8BF7\u4E0B\u8F7D\u67E5\u770B\u3002");
       if (text2 === null) return /* @__PURE__ */ React.createElement("small", { role: "status" }, "\u8BFB\u53D6\u6587\u4EF6\u4E2D\u2026");
@@ -9818,10 +9840,12 @@
         );
         const bots = dash?.bots || [];
         const [choice, setChoice] = useDraft("active-bot");
-        const bot = bots.find((b2) => b2.id === (choice || dash?.activeSelection?.botId)) || bots[0];
-        const botId = bot?.id || "";
+        const [submitted, setSubmitted] = React.useState(null);
+        const listed = bots.find((b2) => b2.id === (choice || dash?.activeSelection?.botId)) || bots[0];
+        const selected = latestBot(listed, submitted?.bot);
+        const botId = selected?.id || "";
         const [task, setTask] = useDraft("active-task." + botId);
-        const adopted = task && task !== bot?.primarySessionId ? task : "";
+        const adopted = task && task !== selected?.primarySessionId ? task : "";
         const scope = botId + "/" + (adopted || "primary");
         const [section, selectSection] = React.useState("workspace");
         const activePanel = panels.find((p2) => p2.id === section);
@@ -9833,7 +9857,6 @@
         const [notice, announce] = React.useState(null);
         const [newTask, focusNew] = React.useState(0);
         const [preview, setPreview] = React.useState(null);
-        const [submitted, setSubmitted] = React.useState(null);
         const [uploads, setUploads] = React.useState({});
         const [timeoutMinutes, setTimeoutMinutes] = useDraft("timeout." + botId);
         const [budget, setBudget] = useDraft("budget." + botId);
@@ -9854,6 +9877,7 @@
           (signal) => apiAction("listTasks", { botId }, signal),
           () => 6e4
         );
+        const bot = latestBot(selected, workspace?.bot);
         const taskId = adopted || workspace?.remoteSessionId || bot?.primarySessionId;
         const status = taskStatus(workspace);
         const tasks = React.useMemo(
@@ -9928,7 +9952,7 @@
             selectQueue.current = selectQueue.current.then(() => apiAction("selectBot", { botId: next.id })).catch((err) => notify("err", "\u9ED8\u8BA4 Bot \u4FDD\u5B58\u5931\u8D25 \xB7 " + err.message));
         }
         function openTask(id, owner = botId) {
-          const target = bots.find((b2) => b2.id === owner);
+          const target = owner === botId ? bot : bots.find((b2) => b2.id === owner);
           if (!target) return notify("err", "\u8BE5 Bot \u5DF2\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5237\u65B0\u5217\u8868");
           const value = target.primarySessionId === id ? null : id || null;
           if (owner === botId) setTask(value);
@@ -10011,7 +10035,7 @@
           submitting,
           repaint,
           submitted: submitted?.scope === scope ? submitted.id : null,
-          onSubmit: (id) => setSubmitted({ scope, id })
+          onSubmit: (sent) => setSubmitted({ scope, id: sent.userEventId || Date.now(), bot: sent.bot })
         };
         const Page = activePanel.render;
         const canDisplay = bot || activePanel.global;
@@ -10038,7 +10062,7 @@
           /* @__PURE__ */ React.createElement("div", { className: "qb-body" }, roster && /* @__PURE__ */ React.createElement(
             Roster,
             {
-              ...{ dash, bot, choose, go, show, label, taskId, openTask, taskError, overlay },
+              ...{ dash, bot, choose, go, show, label, taskId, openTask, taskError, overlay, Portal },
               view: workspace,
               attention: counts.inbox,
               items: tasks,
@@ -10055,7 +10079,7 @@
               counts,
               settings: () => show("settings")
             }
-          ), (problem || warnings.length > 0) && /* @__PURE__ */ React.createElement(Notice, { error: true, onRetry: retry }, problem ? label === "\u51ED\u8BC1\u5931\u6548" ? "\u51ED\u8BC1\u5931\u6548\uFF0C\u8BF7\u66F4\u65B0 QODER_PAT \u540E\u91CD\u542F\u670D\u52A1" : "\u672A\u80FD\u540C\u6B65 \xB7 " + problem : warnings.join("\u3001") + "\u52A0\u8F7D\u5931\u8D25", " ", syncedAt && "\u4E0A\u6B21\u540C\u6B65 " + new Date(syncedAt).toLocaleTimeString(), adopted && /* @__PURE__ */ React.createElement("button", { onClick: () => openTask(null) }, "\u8FD4\u56DE\u4E3B\u4EFB\u52A1")), missingApproval && !problem && ["workspace", "inbox"].includes(section) && /* @__PURE__ */ React.createElement("div", { className: "qb-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldCheck" }), /* @__PURE__ */ React.createElement("span", null, "\u5F53\u524D\u4EFB\u52A1\u5728\u7B49\u5F85\u5BA1\u6279\uFF0C\u672C\u673A\u6682\u65F6\u6CA1\u6709\u5BA1\u6279\u8BE6\u60C5\u3002\u8BF7\u5728\u53D1\u8D77\u4EFB\u52A1\u7684\u5BA2\u6237\u7AEF\u5904\u7406\u540E\u540C\u6B65\u3002"), /* @__PURE__ */ React.createElement(Action, { onClick: retry }, "\u91CD\u65B0\u540C\u6B65")), notice && /* @__PURE__ */ React.createElement(Notice, { error: notice.type === "err", onClose: () => announce(null) }, notice.text), /* @__PURE__ */ React.createElement("div", { className: "qb-content", "data-layout": view }, /* @__PURE__ */ React.createElement(
+          ), (problem || warnings.length > 0) && /* @__PURE__ */ React.createElement(Notice, { error: true, onRetry: retry }, problem ? label === "\u51ED\u8BC1\u5931\u6548" ? "\u51ED\u8BC1\u5931\u6548\uFF0C\u8BF7\u66F4\u65B0 QODER_PAT \u540E\u91CD\u542F\u670D\u52A1" : "\u672A\u80FD\u540C\u6B65 \xB7 " + problem : warnings.join("\u3001") + "\u52A0\u8F7D\u5931\u8D25", " ", syncedAt && "\u4E0A\u6B21\u540C\u6B65 " + new Date(syncedAt).toLocaleTimeString(), adopted && /* @__PURE__ */ React.createElement("button", { onClick: () => openTask(null) }, "\u8FD4\u56DE\u4E3B\u4EFB\u52A1")), missingApproval && !problem && ["workspace", "inbox"].includes(section) && /* @__PURE__ */ React.createElement("div", { className: "qb-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldCheck" }), /* @__PURE__ */ React.createElement("span", null, "\u672C\u673A\u7F3A\u5C11\u5BA1\u6279\u8BE6\u60C5\u3002\u53EF\u5728\u539F\u5BA2\u6237\u7AEF\u5904\u7406\u540E\u91CD\u65B0\u540C\u6B65\uFF0C\u6216\u5728\u5BF9\u8BDD\u4E2D\u505C\u6B62\u672C\u6B21\u6267\u884C\u3002"), /* @__PURE__ */ React.createElement(Action, { onClick: retry }, "\u91CD\u65B0\u540C\u6B65")), notice && /* @__PURE__ */ React.createElement(Notice, { error: notice.type === "err", onClose: () => announce(null) }, notice.text), /* @__PURE__ */ React.createElement("div", { className: "qb-content", "data-layout": view }, /* @__PURE__ */ React.createElement(
             "main",
             {
               key: section,
@@ -10096,7 +10120,7 @@
           modal === "quick" && /* @__PURE__ */ React.createElement(
             QuickFind,
             {
-              ...{ panels, go, bots, bot, openTask, choose, show },
+              ...{ panels, go, bots, bot, openTask, choose, show, Portal },
               items: tasks,
               messages: workspace?.messages || [],
               locate,
@@ -10104,7 +10128,7 @@
               onClose: close
             }
           ),
-          modal === "env" && /* @__PURE__ */ React.createElement(Environment, { dash, refresh: retry, useDraft, notify, onClose: close }),
+          modal === "env" && /* @__PURE__ */ React.createElement(Environment, { Portal, dash, refresh: retry, useDraft, notify, onClose: close }),
           ["create", "team", "settings"].includes(modal) && /* @__PURE__ */ React.createElement(
             BotDialog,
             {

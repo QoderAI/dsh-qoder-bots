@@ -282,6 +282,21 @@ test('a cloud approval still blocks sending, resetting and archiving after a loc
   assert.ok(!mock.requests.some((r) => r.path.endsWith('/archive')))
 })
 
+test('a missing approval can be stopped only for its own Bot without submitting a decision', async (t) => {
+  const { act, botId, client, mock } = await fixture(t)
+  const { remoteSessionId } = await act('openBotComputer', { botId })
+  const other = (await act('createBot', { name: 'other' })).bot
+  const session = { ...(await client.getSession(remoteSessionId)), status: 'needs_approval' }
+  client.getSession = async () => session
+  const start = mock.requests.length
+  assert.equal((await act('interruptBotTurn', { botId: other.id, remoteSessionId })).ok, false)
+  assert.ok((await act('interruptBotTurn', { botId, remoteSessionId })).ok)
+  assert.deepEqual(
+    mock.requests.slice(start).filter((r) => r.method === 'POST').map((r) => r.path),
+    ['/sessions/' + remoteSessionId + '/cancel'],
+  )
+})
+
 test('stale, missing or cross-session decisions cannot approve a tool twice', async (t) => {
   const { act, tracker, botId, mock } = await fixture(t)
   const { remoteSessionId } = await act('newTask', { botId, title: '审批用例' })
@@ -409,6 +424,43 @@ test('an unavailable primary session does not create a replacement or hide a fai
   }
   assert.match((await act('openBotComputer', { botId, reset: true })).error, /归档失败/)
   assert.equal((await act('openBotComputer', { botId })).remoteSessionId, main.remoteSessionId)
+})
+
+test('history retrieves full content only for the requested version of the right file', async (t) => {
+  const { act, botId, store, mock } = await fixture(t)
+  const params = { botId, path: 'history.md' }
+  const { entry } = await act('writeMemory', { ...params, content: 'original' })
+  await act('writeMemory', { ...params, content: 'updated' })
+  const target = { memoryStoreId: store, memoryId: entry.id }
+  const { versions } = await act('memoryVersions', target)
+  assert.equal(versions.length, 2)
+  assert.equal(versions[1].content, undefined)
+  const requests = () => mock.requests.filter((r) => r.path.includes('/memory_versions'))
+  assert.equal(requests().length, 1)
+  const versionId = versions[1].id
+  const result = await act('readMemoryVersion', { ...target, versionId })
+  assert.equal(result.content, 'original')
+  assert.equal(requests()[1]?.path, '/memory_stores/' + store + '/memory_versions/' + versionId + '?view=full')
+  assert.equal((await act('readMemoryVersion', { ...target, versionId, memoryId: 'other' })).ok, false)
+  assert.equal((await act('readMemoryVersion', target)).ok, false)
+})
+
+test('the HTTP write carries the original digest and a concurrent edit wins over a stale save', async (t) => {
+  const { act, botId, store, client, mock } = await fixture(t)
+  const params = { botId, path: 'race.md' }
+  const { entry } = await act('writeMemory', { ...params, content: 'old' })
+  const expectedHash = entry.content_sha256
+  assert.match(expectedHash, /^[a-f0-9]{64}$/)
+  const update = await act('writeMemory', { ...params, content: 'new', expectedHash })
+  assert.equal(update.ok, true)
+  const posted = mock.requests.findLast((r) => r.method === 'POST' && r.path.endsWith('/memories/' + entry.id))
+  assert.equal(posted?.body.content_sha256, expectedHash)
+  assert.equal(posted?.body.precondition.content_sha256, expectedHash)
+  await assert.rejects(
+    client.updateMemory(store, entry.id, { content: 'stale', contentSha256: expectedHash }),
+    { status: 409 },
+  )
+  assert.equal((await client.getMemory(store, entry.id)).content, 'new')
 })
 
 test('reject duplicate memory paths, changed versions and stale Dream previews', async (t) => {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -111,6 +112,14 @@ export async function startMockQoder(options: {
   const envs = [...(options.environments ?? [])]
   const agents: MockAgentState[] = (options.agents ?? []).map(a => ({ version: 1, metadata: {}, tools: [], ...a }))
   const memoryStores: MockMemoryStoreState[] = (options.memoryStores ?? []).map(s => ({ ...s, entries: [...s.entries] }))
+  const digest = (text: string) => createHash('sha256').update(text).digest('hex')
+  const versions: { id: string; memory_store_id: string; memory_id: string; created_at: string; content: string }[] = []
+  function recordVersion(store: string, entry: { id: string; content: string }) {
+    versions.unshift({
+      id: 'ver_' + (versions.length + 1), memory_store_id: store, memory_id: entry.id,
+      created_at: new Date().toISOString(), content: entry.content,
+    })
+  }
   const deployments: MockDeploymentState[] = []
   const deploymentRuns: MockDeploymentRunState[] = []
   const dreams: MockDreamState[] = []
@@ -401,13 +410,27 @@ export async function startMockQoder(options: {
       if (!store) return json(404, { type: 'error', error: { type: 'not_found_error', message: 'store' } })
       return json(200, { ...store, entry_count: store.entries.length })
     }
+    const versionMatch = /^\/memory_stores\/([^/]+)\/memory_versions(?:\/([^/]+))?$/.exec(path)
+    if (req.method === 'GET' && versionMatch) {
+      const rows = versions.filter(v => v.memory_store_id === versionMatch[1])
+      if (versionMatch[2]) {
+        const version = rows.find(v => v.id === versionMatch[2])
+        if (!version) return json(404, { type: 'error', error: { type: 'not_found_error', message: 'version' } })
+        return json(200, { ...version, content: url.searchParams.get('view') === 'full' ? version.content : null })
+      }
+      const data = rows.filter(v => v.memory_id === url.searchParams.get('memory_id'))
+        .map(({ content, ...v }) => ({ ...v, content_sha256: digest(content) }))
+      return json(200, { data })
+    }
     const memoriesListMatch = /^\/memory_stores\/([^/]+)\/memories$/.exec(path)
     if (memoriesListMatch !== null) {
       const store = memoryStores.find(s => s.id === memoriesListMatch[1])
       if (!store) return json(404, { type: 'error', error: { type: 'not_found_error', message: 'store' } })
       if (req.method === 'GET') {
         return json(200, {
-          data: store.entries.map(({ content: _c, ...meta }) => ({ type: 'memory', memory_store_id: store.id, ...meta })),
+          data: store.entries.map(({ content, ...meta }) => ({
+            type: 'memory', memory_store_id: store.id, ...meta, content_sha256: digest(content),
+          })),
         })
       }
       if (req.method === 'POST') {
@@ -419,7 +442,8 @@ export async function startMockQoder(options: {
           content_size_bytes: Buffer.byteLength(body.content ?? '', 'utf8'),
         }
         store.entries.push(entry)
-        return json(201, { type: 'memory', memory_store_id: store.id, ...entry })
+        recordVersion(store.id, entry)
+        return json(201, { type: 'memory', memory_store_id: store.id, ...entry, content_sha256: digest(entry.content) })
       }
     }
     const memoryItemMatch = /^\/memory_stores\/([^/]+)\/memories\/([^/]+)$/.exec(path)
@@ -429,13 +453,18 @@ export async function startMockQoder(options: {
       const entry = entryIdx >= 0 ? store?.entries[entryIdx] : undefined
       if (!store || !entry) return json(404, { type: 'error', error: { type: 'not_found_error', message: 'memory' } })
       if (req.method === 'GET') {
-        return json(200, { type: 'memory', memory_store_id: store.id, ...entry })
+        return json(200, { type: 'memory', memory_store_id: store.id, ...entry, content_sha256: digest(entry.content) })
       }
       if (req.method === 'POST') {
+        // Model the gateway that ignores nested preconditions.
+        if (body.content_sha256 != null && body.content_sha256 !== digest(entry.content)) {
+          return json(409, { type: 'error', error: { type: 'memory_precondition_failed_error', message: 'conflict' } })
+        }
         entry.content = body.content ?? entry.content
         entry.version += 1
         entry.content_size_bytes = Buffer.byteLength(entry.content, 'utf8')
-        return json(200, { type: 'memory', memory_store_id: store.id, ...entry })
+        recordVersion(store.id, entry)
+        return json(200, { type: 'memory', memory_store_id: store.id, ...entry, content_sha256: digest(entry.content) })
       }
       if (req.method === 'DELETE') {
         store.entries.splice(entryIdx, 1)

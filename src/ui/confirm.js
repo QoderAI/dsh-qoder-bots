@@ -2,6 +2,7 @@ export function confirmAction(title, message, action = '确认') {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog')
     dialog.className = 'qb-confirm'
+    dialog.setAttribute('data-window-drag-exclude', '')
     dialog.setAttribute('aria-label', title)
     const heading = document.createElement('strong')
     heading.textContent = title

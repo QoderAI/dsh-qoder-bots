@@ -114,6 +114,7 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
       adopted,
       scope,
       status,
+      missingApproval,
       problem,
       bot,
       openTask,
@@ -181,7 +182,7 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
         })
         edit(null)
         setFiles([])
-        onSubmit(sent.userEventId || Date.now())
+        onSubmit(sent)
         await Promise.all([poll(), reloadTasks()])
       } catch (err) {
         notify('err', bot.name + ' 发送指令失败 · ' + err.message)
@@ -196,7 +197,7 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
       try {
         await apiAction('interruptBotTurn', { botId: bot.id, remoteSessionId: taskId })
         notify('ok', '已请求停止当前任务')
-        await poll()
+        await Promise.all([poll(), reloadTasks()])
       } catch (err) {
         notify('err', err.message)
       } finally {
@@ -338,11 +339,11 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
               </small>
               {sending ? (
                 <button disabled>发送中…</button>
-              ) : busy ? (
+              ) : busy || missingApproval ? (
                 <Action
                   icon="Square"
                   data-testid="qoder-bot-stop-btn"
-                  disabled={stopping === scope}
+                  disabled={!taskId || stopping === scope}
                   className="qb-danger"
                   onClick={interrupt}
                 >

@@ -35,8 +35,7 @@
     "/client.js",
     "cordis.patch.yml",
     "lib/types/**/*.d.ts",
-    "THIRD_PARTY_NOTICES.txt",
-    "docs/images/*.png"
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "license": "MIT",
   "author": "Qoder",

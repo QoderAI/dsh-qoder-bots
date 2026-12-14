@@ -4,6 +4,36 @@ import { formatDate } from './workbench.js'
 
 export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui) {
   const { Action, RichText, Notice, SearchBox } = ui
+  function HistoryVersion({ version, store, memory, saving, load }) {
+    const [open, setOpen] = React.useState(false)
+    const needsContent = !version.unavailable && version.content == null
+    const [detail, retry, error] = usePolling(
+      open && needsContent && version.id,
+      (signal) => api('readMemoryVersion', { memoryStoreId: store, memoryId: memory, versionId: version.id }, signal),
+      () => 0,
+    )
+    const content = version.content ?? detail?.content
+    return (
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          {new Date(version.time).toLocaleString()} · {version.session || version.source || '来源未知'}
+        </summary>
+        {error ? (
+          <button type="button" onClick={retry}>版本正文加载失败，重试</button>
+        ) : needsContent && !detail ? (
+          <p role="status">正在读取版本正文…</p>
+        ) : content == null ? (
+          <p>此版本内容不可用</p>
+        ) : (
+          <>
+            <pre>{content || '（空文件）'}</pre>
+            <button type="button" disabled={saving} onClick={() => load(content)}>载入为草稿</button>
+          </>
+        )}
+      </details>
+    )
+  }
+
   function Editor({ bot, store, entry, saved, notify, saving, setSaving }) {
     const fresh = !entry
     const key = 'memory.' + bot.id + '.' + store + '.' + (entry?.id || 'new')
@@ -152,23 +182,17 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
               '暂无版本'
             ) : (
               history.versions.map((v) => (
-                <details key={v.id}>
-                  <summary>
-                    {new Date(v.time).toLocaleString()} · {v.session || v.source || '来源未知'}
-                  </summary>
-                  <pre>{v.content ?? '此版本内容不可用'}</pre>
-                  {v.content != null && (
-                    <button
-                      disabled={saving}
-                      onClick={async () => {
-                        if (!dirty || (await confirmAction('替换当前草稿？', '保存后才会写入记忆库。')))
-                          edit(v.content)
-                      }}
-                    >
-                      载入为草稿
-                    </button>
-                  )}
-                </details>
+                <HistoryVersion
+                  key={v.id}
+                  version={v}
+                  store={store}
+                  memory={entry.id}
+                  saving={saving}
+                  load={async (content) => {
+                    if (!dirty || (await confirmAction('替换当前草稿？', '保存后才会写入记忆库。')))
+                      edit(content)
+                  }}
+                />
               ))
             )}
           </div>

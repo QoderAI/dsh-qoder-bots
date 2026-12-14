@@ -43,7 +43,8 @@ async function run() {
     let previewOffline = false
     let expandedHistory = false
     let remoteStatus = 'idle'
-    const artifacts = ['日报.csv', 'patch.diff', '附件.md', 'big.txt', 'empty.txt'].map((filename, i) => ({
+    const interruptions = []
+    const artifacts = ['日报.csv', 'patch.diff', '附件.md', 'big.txt', 'empty.txt', 'sample.png'].map((filename, i) => ({
       fileId: String(i),
       filename,
       timestamp: new Date(1700000000000 - i * 1000).toISOString(),
@@ -69,6 +70,7 @@ async function run() {
       if (u.pathname.endsWith('file')) {
         const i = Number(u.searchParams.get('id'))
         if (i === 0 && previewOffline) return route.fulfill({ status: 503, body: 'retry' })
+        if (i === 5) return route.fulfill({ path: path.join(__dirname, '../docs/images/3-memory-and-dream.png') })
         const body = [
           '示例,进度,得分\n"甲,乙",50%,10.00',
           '-old\n+new',
@@ -107,6 +109,11 @@ async function run() {
             { id: 'y', path: 'b.md', content: 'two' },
           ],
         })
+      if (payload.action === 'interruptBotTurn') {
+        interruptions.push(payload)
+        remoteStatus = 'idle'
+        return send({})
+      }
       if (payload.action === 'sendBotMessage') {
         sent = payload
         return route.fulfill({ status: 503, json: { ok: false, error: '模拟断线' } })
@@ -114,13 +121,22 @@ async function run() {
       return send({ tasks: [] })
     })
     const openBots = async (page) => {
-      // Fresh DSH profiles show these two welcome dialogs before the plugin can open.
-      for (const [text, name] of [['预览版说明', '继续'], ['登录 DeepSeek 账号，或添加 API Key', '关闭']]) {
-        const dialog = page.getByRole('dialog').filter({ hasText: text })
-        await page.addLocatorHandler(dialog, () => dialog.getByRole('button', { name, exact: true }).click())
-      }
+      const preview = page.getByRole('dialog').filter({ hasText: '预览版说明' })
+      const login = page.getByRole('dialog').filter({ hasText: '登录 DeepSeek 账号，或添加 API Key' })
+      const closeLogin = () => login.getByRole('button', { name: '关闭', exact: true }).click()
+      await page.addLocatorHandler(preview, () => preview.getByRole('button', { name: '继续' }).click())
       await page.goto(url, { waitUntil: 'domcontentloaded' })
-      await page.getByRole('button', { name: 'Bots', exact: true }).first().click()
+      const bots = page.getByRole('button', { name: 'Bots', exact: true }).first()
+      await bots.waitFor()
+      // On a fresh Web profile a deferred welcome prompt can steal focus during keyboard tests.
+      if (await page.locator('[data-signed-out="true"]').count()) {
+        await login.waitFor({ timeout: 4000 }).catch((err) => {
+          if (err.name !== 'TimeoutError') throw err
+        })
+        if (await login.isVisible()) await closeLogin()
+      }
+      await page.addLocatorHandler(login, closeLogin)
+      await bots.click()
       await page.getByTestId('qoder-bots-studio-page').waitFor()
     }
     try {
@@ -227,15 +243,17 @@ async function run() {
       const sync = page.getByRole('button', { name: '重新同步', exact: true })
       await sync.waitFor()
       assert.equal(await page.locator('.qb-state').innerText(), '待审批')
-      assert.ok(await id('qoder-bot-send-btn').isDisabled())
+      assert.equal(await id('qoder-bot-send-btn').count(), 0)
+      assert.ok(await id('qoder-bot-stop-btn').isEnabled())
       assert.equal(await id('qoder-approve-allow-btn').count(), 0)
       await id('qoder-studio-tab-inbox').click()
       await page.getByRole('button', { name: '待审批', exact: true }).click()
       await page.getByText('本机暂无可处理的审批').waitFor()
       await id('qoder-studio-tab-workspace').click()
-      remoteStatus = 'idle'
       await sync.click()
+      await id('qoder-bot-stop-btn').click()
       await sync.waitFor({ state: 'hidden' })
+      assert.deepEqual(interruptions, [{ action: 'interruptBotTurn', botId: 'A', remoteSessionId: 'sessionA' }])
       assert.ok(await id('qoder-bot-send-btn').isEnabled())
       assert.equal(await box.inputValue(), 'draft A')
       previewOffline = true
@@ -303,7 +321,7 @@ async function run() {
       await preview.getByText('甲,乙').waitFor()
       assert.equal(await preview.locator('td.qb-number').count(), 2)
       await preview.getByRole('button', { name: '展开表格' }).click()
-      await page.locator('dialog[open] th[scope=col]').first().waitFor()
+      await page.locator('dialog[open][data-window-drag-exclude] th[scope=col]').first().waitFor()
       await page.keyboard.press('Escape')
       const pick = page.getByLabel('历史截图与文件')
       await pick.selectOption('1')
@@ -315,6 +333,12 @@ async function run() {
       await preview.getByText(/文件超过/).waitFor()
       await pick.selectOption('4')
       await preview.getByText('文件内容为空').waitFor()
+      await pick.selectOption('5')
+      await preview.getByRole('button', { name: '放大图片' }).click()
+      const imageDialog = page.getByRole('dialog', { name: '图片预览' })
+      assert.equal(await imageDialog.getAttribute('data-window-drag-exclude'), '')
+      await page.keyboard.press('Escape')
+      await imageDialog.waitFor({ state: 'hidden' })
       await pick.selectOption('')
       await preview.getByText('甲,乙').waitFor()
       assert.equal(await toggle.getAttribute('aria-expanded'), 'true')

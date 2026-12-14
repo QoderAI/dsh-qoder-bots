@@ -13,6 +13,7 @@ export function decorateTable(table) {
 export function enlargeTable(table) {
   const dialog = document.createElement('dialog')
   dialog.className = 'qb-wide'
+  dialog.setAttribute('data-window-drag-exclude', '')
   dialog.setAttribute('aria-label', '表格预览')
   const close = document.createElement('button')
   close.textContent = '关闭'

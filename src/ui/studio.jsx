@@ -8,7 +8,7 @@ import { makeHooks } from './hooks.js'
 import { outputComponents } from './output.jsx'
 import { confirmAction } from './confirm.js'
 import { connectionLabel, taskStatus } from './status.js'
-import { createPanelRegistry, taskItems, mergeApprovals } from './workbench.js'
+import { createPanelRegistry, taskItems, mergeApprovals, latestBot } from './workbench.js'
 import { chatPanel } from './chat.jsx'
 import { taskPanel } from './tasks.jsx'
 import { memoryPanel } from './memory.jsx'
@@ -91,10 +91,12 @@ window.__ModuleLoader__.load({
       )
       const bots = dash?.bots || []
       const [choice, setChoice] = useDraft('active-bot')
-      const bot = bots.find((b) => b.id === (choice || dash?.activeSelection?.botId)) || bots[0]
-      const botId = bot?.id || ''
+      const [submitted, setSubmitted] = React.useState(null)
+      const listed = bots.find((b) => b.id === (choice || dash?.activeSelection?.botId)) || bots[0]
+      const selected = latestBot(listed, submitted?.bot)
+      const botId = selected?.id || ''
       const [task, setTask] = useDraft('active-task.' + botId)
-      const adopted = task && task !== bot?.primarySessionId ? task : ''
+      const adopted = task && task !== selected?.primarySessionId ? task : ''
       const scope = botId + '/' + (adopted || 'primary')
       const [section, selectSection] = React.useState('workspace')
       const activePanel = panels.find((p) => p.id === section)
@@ -106,7 +108,6 @@ window.__ModuleLoader__.load({
       const [notice, announce] = React.useState(null)
       const [newTask, focusNew] = React.useState(0)
       const [preview, setPreview] = React.useState(null)
-      const [submitted, setSubmitted] = React.useState(null)
       const [uploads, setUploads] = React.useState({})
       const [timeoutMinutes, setTimeoutMinutes] = useDraft('timeout.' + botId)
       const [budget, setBudget] = useDraft('budget.' + botId)
@@ -128,6 +129,7 @@ window.__ModuleLoader__.load({
         (signal) => apiAction('listTasks', { botId }, signal),
         () => 60000,
       )
+      const bot = latestBot(selected, workspace?.bot)
       const taskId = adopted || workspace?.remoteSessionId || bot?.primarySessionId
       const status = taskStatus(workspace)
       const tasks = React.useMemo(
@@ -213,7 +215,7 @@ window.__ModuleLoader__.load({
             .catch((err) => notify('err', '默认 Bot 保存失败 · ' + err.message))
       }
       function openTask(id, owner = botId) {
-        const target = bots.find((b) => b.id === owner)
+        const target = owner === botId ? bot : bots.find((b) => b.id === owner)
         if (!target) return notify('err', '该 Bot 已不可用，请刷新列表')
         const value = target.primarySessionId === id ? null : id || null
         if (owner === botId) setTask(value)
@@ -304,7 +306,7 @@ window.__ModuleLoader__.load({
         submitting,
         repaint,
         submitted: submitted?.scope === scope ? submitted.id : null,
-        onSubmit: (id) => setSubmitted({ scope, id }),
+        onSubmit: (sent) => setSubmitted({ scope, id: sent.userEventId || Date.now(), bot: sent.bot }),
       }
       const Page = activePanel.render
       const canDisplay = bot || activePanel.global
@@ -331,7 +333,7 @@ window.__ModuleLoader__.load({
           <div className="qb-body">
             {roster && (
               <Roster
-                {...{ dash, bot, choose, go, show, label, taskId, openTask, taskError, overlay }}
+                {...{ dash, bot, choose, go, show, label, taskId, openTask, taskError, overlay, Portal }}
                 view={workspace}
                 attention={counts.inbox}
                 items={tasks}
@@ -364,7 +366,7 @@ window.__ModuleLoader__.load({
               {missingApproval && !problem && ['workspace', 'inbox'].includes(section) && (
                 <div className="qb-notice" role="status">
                   <Icon name="ShieldCheck" />
-                  <span>当前任务在等待审批，本机暂时没有审批详情。请在发起任务的客户端处理后同步。</span>
+                  <span>本机缺少审批详情。可在原客户端处理后重新同步，或在对话中停止本次执行。</span>
                   <Action onClick={retry}>重新同步</Action>
                 </div>
               )}
@@ -428,7 +430,7 @@ window.__ModuleLoader__.load({
           </div>
           {modal === 'quick' && (
             <QuickFind
-              {...{ panels, go, bots, bot, openTask, choose, show }}
+              {...{ panels, go, bots, bot, openTask, choose, show, Portal }}
               items={tasks}
               messages={workspace?.messages || []}
               locate={locate}
@@ -437,7 +439,7 @@ window.__ModuleLoader__.load({
             />
           )}
           {modal === 'env' && (
-            <Environment dash={dash} refresh={retry} useDraft={useDraft} notify={notify} onClose={close} />
+            <Environment Portal={Portal} dash={dash} refresh={retry} useDraft={useDraft} notify={notify} onClose={close} />
           )}
           {['create', 'team', 'settings'].includes(modal) && (
             <BotDialog

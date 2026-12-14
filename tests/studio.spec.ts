@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import {
   createPanelRegistry,
   availableName,
+  latestBot,
   matchMessages,
   taskItems,
   filterInbox,
@@ -45,6 +46,16 @@ test('default Bot and team names skip existing names regardless of case and stay
   assert.equal(availableName('worker', [{ name: 'Worker' }, { name: 'WORKER-2' }]), 'worker-3')
   const name = 'a'.repeat(64)
   assert.equal(availableName(name, [{ name }]), 'a'.repeat(62) + '-2')
+})
+
+test('settings keep the newest version of the selected Bot before the next dashboard poll', () => {
+  const initial = { id: 'a', version: 1 }
+  const bound = { id: 'a', version: 2, primarySessionId: 'session-a' }
+  assert.equal(latestBot(initial, bound), bound)
+  assert.equal(latestBot(bound, initial), bound)
+  assert.equal(latestBot(bound, { id: 'b', version: 3 }), bound)
+  assert.equal(latestBot(bound, undefined), bound)
+  assert.equal(latestBot(undefined, bound), undefined)
 })
 
 test('panel registrations must be unique and renderable', () => {

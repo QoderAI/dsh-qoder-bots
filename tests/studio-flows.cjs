@@ -66,6 +66,7 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     defaultName: 'dsh-' + id,
     description: '从模板创建新 Bot',
   }))
+  let boundBot
   let auth = true
   let configured = true
   const routines = []
@@ -95,7 +96,8 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         vaults: [{ id: 'v', display_name: '开发环境' }],
       })
     if (u.pathname.endsWith('/computer')) {
-      const bot = bots.find((b) => b.id === u.searchParams.get('botId'))
+      const id = u.searchParams.get('botId')
+      const bot = boundBot?.id === id ? boundBot : bots.find((b) => b.id === id)
       const session = u.searchParams.get('remoteSessionId') || bot.primarySessionId
       const task = tasks.find((t) => t.id === session) || {
         id: session,
@@ -128,10 +130,16 @@ module.exports = async function studioFlows(browser, openBots, folder) {
           name: body.name,
           approvalMode: body.approvalMode,
           templateId: body.templateId,
-          primarySessionId: 's5',
+          version: 1,
         }
         bots.push(bot)
         return data({ bot })
+      }
+      case 'sendBotMessage': {
+        const bot = bots.find((b) => b.id === body.botId)
+        // Keep the dashboard on the old version until the next refresh.
+        boundBot = { ...bot, primarySessionId: 's5', version: bot.version + 1 }
+        return data({ bot: boundBot, remoteSessionId: 's5', userEventId: 'first' })
       }
       case 'createTeam': {
         const team = { id: 'team', name: body.name, isTeam: true, primarySessionId: 's6' }
@@ -176,9 +184,23 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         entries[0].version++
         return data({ entry: entries[0] })
       case 'memoryVersions':
-        return data({ versions: [{ id: 'ver', time: '2026-10-22T01:00:00Z', content: '原始版本' }] })
-      case 'updateBot':
-        return data({ bot: bots[0] })
+        return data({ versions: [
+          { id: 'ver', time: '2026-10-22T01:00:00Z' },
+          { id: 'deleted', time: '2026-10-21T01:00:00Z', source: '已删除', unavailable: true },
+        ] })
+      case 'readMemoryVersion':
+        if (actions.filter((a) => a.action === 'readMemoryVersion').length === 1)
+          return route.fulfill({ status: 503, json: { ok: false, error: '模拟暂时不可用' } })
+        return data({ content: '原始版本' })
+      case 'updateBot': {
+        const bot = bots.find((b) => b.id === body.botId)
+        if (boundBot && bot.id === boundBot.id) {
+          if (body.expectedVersion !== boundBot.version)
+            return route.fulfill({ status: 409, json: { ok: false, error: '版本冲突' } })
+          Object.assign(bot, boundBot, { version: boundBot.version + 1 })
+        }
+        return data({ bot })
+      }
       case 'newTask': {
         const id = 'created-' + tasks.length
         tasks.push({ id, title: body.title, status: 'idle' })
@@ -198,8 +220,9 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     )
     const modal = page.locator('.qb-modal[open]')
     const target = (await modal.count()) ? modal : root
+    if (target === modal) assert.equal(await modal.getAttribute('data-window-drag-exclude'), '')
     await target.screenshot({ path: path.join(folder, name + '.png'), animations: 'disabled' })
-    const spill = await root.evaluate((el) =>
+    const spill = await target.evaluate((el) =>
       [
         el,
         ...el.querySelectorAll(
@@ -230,6 +253,12 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
     await id('msg-assistant').getByText('任务记录 主任务').waitFor()
     await shot('home')
+    await button('选择云电脑').click()
+    const environment = page.getByRole('dialog', { name: '选择云电脑' })
+    await environment.getByRole('searchbox').waitFor()
+    await shot('environment')
+    await page.keyboard.press('Escape')
+    await environment.waitFor({ state: 'hidden' })
     const compose = id('bot-composer-input')
     await id('toggle-computer').click()
     await shot('cloud-side')
@@ -245,7 +274,7 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await id('toggle-computer').click()
     await compose.focus()
     await page.keyboard.press('Control+k')
-    const quick = root.getByRole('combobox', { name: '搜索任务、Bot 或操作' })
+    const quick = page.getByRole('combobox', { name: '搜索任务、Bot 或操作' })
     await quick.fill('帮助中心')
     await shot('quick')
     await page.keyboard.press('Enter')
@@ -325,6 +354,14 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await root.locator('.qb-active').getByText('文档助手').waitFor()
     assert.equal(actions.filter((a) => a.action === 'createBot').length, 2)
     assert.equal(actions.find((a) => a.action === 'createBot' && a.name === '文档助手').approvalMode, 'gated')
+    await compose.fill('首次发送')
+    await id('bot-send-btn').click()
+    await id('bot-send-btn').waitFor()
+    await id('config-bot-btn-文档助手').click()
+    await dialog.getByLabel('职责说明').fill('校对示例文档')
+    await button('保存设置', dialog).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(actions.find((a) => a.action === 'updateBot' && a.botId === 'created-bot').expectedVersion, 2)
     await id('open-team-modal-btn').click()
     await shot('team')
     assert.equal(await id('team-name-input').inputValue(), '')
@@ -361,10 +398,15 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     assert.equal(await editor.inputValue(), '## 修改草稿')
     assert.equal(actions.find((a) => a.action === 'writeMemory').expectedVersion, 2)
     await button('历史版本').click()
-    await root
-      .getByText(/来源未知/)
-      .first()
-      .click()
+    await root.locator('summary').filter({ hasText: '已删除' }).click()
+    await root.getByText('此版本内容不可用').waitFor()
+    assert.ok(!actions.some((a) => a.action === 'readMemoryVersion'))
+    await root.locator('summary').filter({ hasText: '来源未知' }).click()
+    await button('版本正文加载失败，重试').click()
+    await root.getByText('原始版本', { exact: true }).waitFor()
+    assert.deepEqual(actions.find((a) => a.action === 'readMemoryVersion'), {
+      action: 'readMemoryVersion', memoryStoreId: 'mem', memoryId: 'first', versionId: 'ver',
+    })
     await button('载入为草稿').click()
     assert.equal(await editor.inputValue(), '原始版本')
     await tab('routines')
@@ -426,6 +468,7 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     const archive = button('归档 帮助中心检查')
     await archive.tap()
     const confirmation = page.locator('.qb-confirm[open]')
+    assert.equal(await confirmation.getAttribute('data-window-drag-exclude'), '')
     assert.ok(await button('取消', confirmation).evaluate((el) => el === document.activeElement))
     await page.keyboard.press('Escape')
     await confirmation.waitFor({ state: 'hidden' })
@@ -445,11 +488,8 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await root.getByText('连接 Qoder Cloud', { exact: true }).waitFor()
     await shot('unconfigured')
-    assert.ok(
-      !actions.some((a) =>
-        ['sendBotMessage', 'archiveBot', 'archiveTask', 'deleteMemory'].includes(a.action),
-      ),
-    )
+    assert.deepEqual(actions.filter((a) => a.action === 'sendBotMessage').map((a) => a.botId), ['created-bot'])
+    assert.ok(!actions.some((a) => ['archiveBot', 'archiveTask', 'deleteMemory'].includes(a.action)))
     assert.deepEqual(errors, [])
     assert.deepEqual(violations, [])
     console.log('Extended keyboard, scope, management, mobile and axe checks passed')

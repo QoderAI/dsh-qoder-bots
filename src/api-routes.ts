@@ -479,9 +479,18 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           return jsonResponse(200, { ok: true, ...out })
         }
 
-        case 'memoryVersions': {
-          const versions = await c.memoryVersions(String(body.memoryStoreId),String(body.memoryId),signal)
-          return jsonResponse(200,{ok:true,versions})
+        case 'memoryVersions':
+        case 'readMemoryVersion': {
+          const store = String(body.memoryStoreId ?? '').trim()
+          const memory = String(body.memoryId ?? '').trim()
+          if (!store || !memory) throw new Error('请选择记忆库和文件')
+          if (action === 'memoryVersions') {
+            return jsonResponse(200, { ok: true, versions: await c.memoryVersions(store, memory, signal) })
+          }
+          const version = String(body.versionId ?? '').trim()
+          if (!version) throw new Error('请选择历史版本')
+          const content = await c.memoryVersionContent(store, memory, version, signal)
+          return jsonResponse(200, { ok: true, content })
         }
         case 'readMemory': {
           const storeId = String(body.memoryStoreId ?? '').trim()
