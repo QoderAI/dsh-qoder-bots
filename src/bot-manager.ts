@@ -362,6 +362,57 @@ type BotPlan =
   | { kind: 'create'; template: BotTemplate }
   | { kind: 'ask'; candidates: BotProfile[]; all: BotProfile[]; defaultTemplate: BotTemplate }
 
+async function tryProvisionMemoryStore(
+  client: QoderCloudClient,
+  params: {
+    name: string
+    description: string
+    metadata: Record<string, string>
+    seed?: string | undefined
+    required: boolean
+  },
+  signal?: AbortSignal,
+): Promise<MemoryStoreView | undefined> {
+  let store: MemoryStoreView | undefined
+  try {
+    store = await client.createMemoryStore({
+      name: params.name,
+      description: params.description,
+      metadata: params.metadata,
+    }, signal)
+  } catch (err: unknown) {
+    const msg = String(err)
+    // Retry once with a unique suffix if a previously archived bot's memory store still holds this name (409 Conflict)
+    if (msg.includes('409') || /conflict|already exists/i.test(msg)) {
+      const suffix = Math.random().toString(36).slice(2, 6)
+      try {
+        store = await client.createMemoryStore({
+          name: `${params.name.slice(0, 58)}-${suffix}`,
+          description: params.description,
+          metadata: params.metadata,
+        }, signal)
+      } catch (retryErr: unknown) {
+        if (params.required) throw retryErr
+        return undefined
+      }
+    } else if (params.required) {
+      throw err
+    } else {
+      // Non-fatal for autoMemory (e.g. account `total_memory_count` quota reached): proceed to create the Bot/Team
+      return undefined
+    }
+  }
+  if (store !== undefined && params.seed !== undefined && params.seed.trim().length > 0) {
+    await client.createMemory(store.id, {
+      path: 'README.md',
+      content: params.seed,
+    }, signal).catch(() => {
+      // Best-effort seed: an empty store is still completely usable.
+    })
+  }
+  return store
+}
+
 export class BotManager {
   private memo: BotSelection = {}
   private queue: Promise<unknown> = Promise.resolve()
@@ -421,23 +472,15 @@ export class BotManager {
     }
 
     const wantMemory = input.withMemory ?? this.options.autoMemory
-    let memoryStore: MemoryStoreView | undefined
-    if (wantMemory) {
-      memoryStore = await client.createMemoryStore({
-        name: `${name}-memory`,
-        description: `Persistent memory store for Qoder Bot "${name}"`,
-        metadata: { [BOT_META_FLAG]: 'true', bot_name: name },
-      }, signal)
-      const seed = tpl?.initialMemory
-      if (seed !== undefined && seed.trim().length > 0) {
-        await client.createMemory(memoryStore.id, {
-          path: 'README.md',
-          content: seed,
-        }, signal).catch(() => {
-          // Best-effort seed: an empty store is still completely usable.
-        })
-      }
-    }
+    const memoryStore = wantMemory
+      ? await tryProvisionMemoryStore(client, {
+          name: `${name}-memory`,
+          description: `Persistent memory store for Qoder Bot "${name}"`,
+          metadata: { [BOT_META_FLAG]: 'true', bot_name: name },
+          seed: tpl?.initialMemory,
+          required: input.withMemory === true,
+        }, signal)
+      : undefined
 
     const defaultRuntime: 'local' | 'cloud' = input.defaultRuntime === 'local' ? 'local' : 'cloud'
     const approvalMode: 'auto' | 'gated' = input.approvalMode === 'gated' ? 'gated' : 'auto'
@@ -447,7 +490,7 @@ export class BotManager {
 
     const baseSystem = input.system ?? tpl?.system ?? 'You are a helpful Qoder Bot.'
     const systemSections = [baseSystem]
-    if (wantMemory) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
+    if (memoryStore !== undefined) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
     if (browserEnabled) systemSections.push(BROWSER_LIVE_INSTRUCTIONS)
     systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS)
     const fullSystem = systemSections.join('\n\n')
@@ -878,24 +921,22 @@ export class BotManager {
     }
 
     const wantMemory = input.withMemory ?? this.options.autoMemory
-    let memoryStore: MemoryStoreView | undefined
-    if (wantMemory) {
-      memoryStore = await client.createMemoryStore({
-        name: `${teamName}-team-memory`,
-        description: `Shared coordinator memory store for Multi-Bot Team "${teamName}"`,
-        metadata: { [BOT_META_FLAG]: 'true', [BOT_META_TEAM_FLAG]: 'true', bot_name: teamName },
-      }, signal)
-      await client.createMemory(memoryStore.id, {
-        path: 'README.md',
-        content: [
-          `# Team Memory — ${teamName}`,
-          '',
-          `Members: ${resolvedMembers.map(m => `${m.avatar} ${m.name} (${m.id})`).join(', ')}`,
-          '',
-          'Record cross-functional architecture decisions, task ownership boundaries, and team synthesis notes here.',
-        ].join('\n'),
-      }, signal).catch(() => {})
-    }
+    const teamSeed = [
+      `# Team Memory — ${teamName}`,
+      '',
+      `Members: ${resolvedMembers.map(m => `${m.avatar} ${m.name} (${m.id})`).join(', ')}`,
+      '',
+      'Record cross-functional architecture decisions, task ownership boundaries, and team synthesis notes here.',
+    ].join('\n')
+    const memoryStore = wantMemory
+      ? await tryProvisionMemoryStore(client, {
+          name: `${teamName}-team-memory`,
+          description: `Shared coordinator memory store for Multi-Bot Team "${teamName}"`,
+          metadata: { [BOT_META_FLAG]: 'true', [BOT_META_TEAM_FLAG]: 'true', bot_name: teamName },
+          seed: teamSeed,
+          required: input.withMemory === true,
+        }, signal)
+      : undefined
 
     const rosterSummary = resolvedMembers
       .map(m => `- **${m.name}** (\`${m.id}\`): ${m.description || 'Specialist bot'}`)
@@ -914,7 +955,7 @@ export class BotManager {
     ].join('\n')
 
     const systemSections = [baseCoordinatorSystem]
-    if (wantMemory) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
+    if (memoryStore !== undefined) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
     systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS)
 
     const rosterEntries: NonNullable<CreateAgentRequest['multiagent']>['agents'] = resolvedMembers.map(m => m.id)

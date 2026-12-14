@@ -330,7 +330,19 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         }
 
         case 'createTeam': {
-          const name = String(body.name ?? '').trim()
+          let name = String(body.name ?? '').trim()
+          if (!name) {
+            const existing = await deps.manager.listBots(c, signal).catch(() => [])
+            const taken = new Set(existing.map(b => b.name.toLowerCase()))
+            const base = 'dsh-super-squad'
+            if (!taken.has(base)) {
+              name = base
+            } else {
+              let idx = 2
+              while (taken.has(`${base}-${idx}`)) idx += 1
+              name = `${base}-${idx}`
+            }
+          }
           const members = Array.isArray(body.members)
             ? body.members.map(String)
             : String(body.members ?? '').split(',').map(s => s.trim()).filter(Boolean)

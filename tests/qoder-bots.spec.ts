@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { AttachmentStore, FileAttachmentRef, ImageAttachmentRef, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
@@ -1351,5 +1353,134 @@ describe('Persistent Cloud Computer, Live Browser Frame, Needs Approval Gate & A
     const compJson = await compRes.json() as any
     expect(compJson.environment.config.runtime_mode).toBe('shared')
     expect(compJson.slotId).toBe(`bot_${bot.id.replace(/^agent_/, '')}`)
+  })
+
+  it('auto-generates unique default team names on empty createTeam action and verifies DSH 0.2/0.3 client & manifest compatibility', async () => {
+    const mock = await startMockQoder({
+      environments: [],
+      stream: async () => {},
+    })
+    cleanups.push(mock.close)
+    const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+    const tracker = new plugin.LiveSessionTracker()
+    const manager = new BotManager({
+      configured: () => ({}),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      defaultModel: 'ultimate',
+      autoMemory: true,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const routines = new RoutineManager({
+      manager,
+      repositoryMode: 'none',
+      gitToken: async () => undefined,
+      gitTokenEnv: 'QODER_GIT_TOKEN',
+      environmentVariables: {},
+    })
+    const api = plugin.createBotApiHandlers({
+      baseURL: mock.baseURL,
+      client: async () => client,
+      manager,
+      routines,
+      dreams: new plugin.DreamManager(manager),
+      tracker,
+      persist: async () => true,
+      cwd: () => plain,
+    })
+
+    // 1. Empty team name auto-assigns `dsh-super-squad`, and a second empty-name call auto-assigns `dsh-super-squad-2`
+    const team1Res = await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'createTeam', name: '   ', members: ['code-reviewer', 'deep-researcher'] }),
+    }))
+    const team1Json = await team1Res.json() as any
+    expect(team1Json.ok).toBe(true)
+    expect(team1Json.team.name).toBe('dsh-super-squad')
+    expect(team1Json.members).toHaveLength(2)
+
+    const team2Res = await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'createTeam', members: ['code-reviewer'] }),
+    }))
+    const team2Json = await team2Res.json() as any
+    expect(team2Json.ok).toBe(true)
+    expect(team2Json.team.name).toBe('dsh-super-squad-2')
+
+    // 1b. Simulate MemoryStore 409 name conflict & 422 quota exhaustion — `createBot` & `createTeam` still succeed!
+    let memCall = 0
+    vi.spyOn(client, 'createMemoryStore').mockImplementation(async (req, sig) => {
+      memCall += 1
+      if (memCall === 1) {
+        throw new plugin.QoderCloudError(409, 'conflict_error', `memory store "${req.name}" already exists`)
+      }
+      throw new plugin.QoderCloudError(422, 'invalid_request_error', 'total_memory_count quota exceeded')
+    })
+    // First call hits 409 then 422 on retry -> falls back cleanly and still creates the Bot!
+    const quotaBotRes = await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'createBot', templateId: 'web-operator', name: 'quota-resilient-bot' }),
+    }))
+    const quotaBotJson = await quotaBotRes.json() as any
+    expect(quotaBotJson.ok).toBe(true)
+    expect(quotaBotJson.bot.name).toBe('quota-resilient-bot')
+    expect(quotaBotJson.bot.memoryStoreId).toBeUndefined()
+    vi.restoreAllMocks()
+
+    // 2. Verify package.json declares DSH 0.2.x & 0.3.x compatibility (`>=0.2.0-0 <0.4.0`)
+    const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+    const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as {
+      engines: { dsh: string }
+      peerDependencies: Record<string, string>
+    }
+    expect(pkg.engines.dsh).toBe('>=0.2.0-0 <0.4.0')
+    for (const [dep, range] of Object.entries(pkg.peerDependencies)) {
+      if (dep.startsWith('@deepseek-ai/dsh-')) {
+        expect(range).toBe('>=0.2.0-0 <0.4.0')
+      }
+    }
+
+    // 3. Execute client.js inside an isolated VM sandbox and verify slot registrations + DSH 0.3 desktop window-region markers
+    const clientCode = readFileSync(join(repoRoot, 'client.js'), 'utf8')
+    expect(clientCode).toContain('useDocumentPortal')
+    expect(clientCode).toContain('data-window-drag-exclude')
+    expect(clientCode).toContain('data-window-drag-controls')
+    expect(clientCode).toContain('qoder-modal-error')
+    expect(clientCode).toContain('qoder-submit-create-team')
+
+    let loadedModule: any = null
+    vm.runInNewContext(clientCode, {
+      window: {
+        __ModuleLoader__: {
+          load(mod: unknown) { loadedModule = mod },
+        },
+      },
+      fetch: globalThis.fetch,
+      URLSearchParams,
+      setTimeout,
+      clearTimeout,
+      setInterval,
+      clearInterval,
+    })
+    expect(loadedModule?.id).toBe('@qoder-ai/dsh-qoder-bots')
+    const exported = loadedModule.factory((id: string) => {
+      if (id === 'react') return { createElement: () => ({}), useState: () => [null, () => {}], useEffect: () => {}, useCallback: (fn: unknown) => fn, useRef: () => ({ current: null }) }
+      if (id === 'react-dom') return { createPortal: (node: unknown) => node }
+      throw new Error(`Unexpected module ${id}`)
+    })
+    const registeredSlots: string[] = []
+    exported.apply({
+      effect: (fn: () => void) => fn(),
+      locale: { register: () => {}, bind: () => (k: string) => k },
+      slots: {
+        inject: (_slot: string, fn: () => void) => fn(),
+        register: (spec: { name: string }) => { registeredSlots.push(spec.name) },
+      },
+    })
+    expect(registeredSlots).toEqual(['main', 'sidebar.panellist'])
   })
 })
