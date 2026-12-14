@@ -20,7 +20,7 @@
 ## 前置条件
 
 - Node.js 22 或更高版本，以及 npm。
-- DeepSeek Harness 0.2.x（`dsh --version` 可查看），或内置 dsh 0.2.x 的 Mac / Windows 客户端。
+- DeepSeek Harness 0.2.x 或 0.3.x（`dsh --version` 可查看），或内置对应版本的 Mac / Windows 客户端。
 - Qoder 个人访问令牌（PAT）：登录 [qoder.com](https://qoder.com)，在 Settings → Personal Access Tokens 中创建，形如 `pt-…`，只显示一次。
 - 可选：代码仓库令牌。通过 `ask_qoder_bot` / `subagent_qoder_bots` 或定时巡检挂载私有仓库，或要让云端 `git push` 时才需要：
   - GitHub：fine-grained PAT 授予 Contents 读写，或 classic PAT 授予 `repo`。
@@ -37,12 +37,12 @@
    npm pack
    ```
 
-   得到 `qoder-ai-dsh-qoder-bots-0.1.0.tgz`。把它放到一个固定目录（例如 `~/dsh-plugins/`），profile 里记录的是这个路径。
+   得到 `qoder-ai-dsh-qoder-bots-0.1.1.tgz`。把它放到一个固定目录（例如 `~/dsh-plugins/`），profile 里记录的是这个路径。
 
 2. 安装到 dsh 的 web profile（其他 profile 换成对应名字），路径必须是绝对路径：
 
    ```bash
-   dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.0.tgz
+   dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.1.tgz
    ```
 
    Mac / Windows 客户端：在侧边栏「插件」→ 安装插件，填 tgz 的绝对路径。

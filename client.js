@@ -20,6 +20,12 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    let ReactDOM = null
+    try {
+      ReactDOM = require('react-dom')
+    } catch (_err) {
+      ReactDOM = null
+    }
 
     const NS = 'qoderBots'
     const PANEL_ID = 'qoder-bots-studio'
@@ -86,6 +92,95 @@ window.__ModuleLoader__.load({
     function cleanDisplayText(str) {
       if (!str || typeof str !== 'string') return ''
       return str.replace(/file_[0-9a-zA-Z._-]+/g, '已就绪')
+    }
+
+    // Generate a non-colliding default Bot / Team name when user leaves the name input blank
+    function pickUniqueName(base, existingBots) {
+      const cleanBase = (base || 'dsh-bot').trim()
+      const taken = new Set((existingBots || []).map(b => String((b && b.name) || '').toLowerCase()))
+      if (!taken.has(cleanBase.toLowerCase())) return cleanBase
+      let idx = 2
+      while (taken.has((cleanBase + '-' + idx).toLowerCase())) idx += 1
+      return cleanBase + '-' + idx
+    }
+
+    // Portal-backed Modal Overlay compatible with DSH 0.2.x and 0.3.x (`useDocumentPortal` + macOS `window-drag-regions`)
+    function ModalOverlay({ Portal, onClose, testId, children }) {
+      React.useEffect(() => {
+        const onKey = (ev) => {
+          if (ev.key === 'Escape') onClose()
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [onClose])
+
+      const overlay = h('div', {
+        'data-testid': testId,
+        'data-window-drag-exclude': '',
+        role: 'dialog',
+        'aria-modal': 'true',
+        style: {
+          position: 'fixed',
+          inset: 0,
+          zIndex: 9999,
+          background: 'rgba(15, 23, 42, 0.48)',
+          backdropFilter: 'blur(4px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 'var(--dsh-frame-overlay-top, 20px) 20px 20px',
+          boxSizing: 'border-box',
+          WebkitAppRegion: 'no-drag',
+        },
+        onClick: (e) => { if (e.target === e.currentTarget) onClose() },
+      }, children)
+
+      if (Portal) return h(Portal, null, overlay)
+      if (ReactDOM && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body) {
+        return ReactDOM.createPortal(overlay, document.body)
+      }
+      return overlay
+    }
+
+    // Inline credential & error alerts rendered INSIDE open modals so errors are never hidden behind modal backdrops
+    function ModalInlineAlerts({ unconfigured, errorText, onDismissError }) {
+      if (!unconfigured && !errorText) return null
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+        unconfigured && h('div', {
+          'data-testid': 'qoder-modal-unconfigured-warning',
+          style: {
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1px solid rgba(245, 158, 11, 0.45)',
+            background: 'rgba(245, 158, 11, 0.10)',
+            color: '#b45309',
+            fontSize: 12,
+            lineHeight: '18px',
+          },
+        }, '⚠️ 未检测到 Qoder Cloud 凭证（QODER_PAT）：请先在 ~/.dsh/.env 中设置 QODER_PAT 并重启宿主，否则云端创建请求将无法鉴权。'),
+        errorText && h('div', {
+          'data-testid': 'qoder-modal-error',
+          role: 'alert',
+          style: {
+            padding: '10px 12px',
+            borderRadius: 10,
+            border: '1px solid rgba(239, 68, 68, 0.40)',
+            background: 'rgba(239, 68, 68, 0.10)',
+            color: '#dc2626',
+            fontSize: 12.5,
+            lineHeight: '18px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 8,
+          },
+        },
+        h('span', { style: { wordBreak: 'break-word' } }, '⚠️ ' + errorText),
+        onDismissError && h('button', {
+          type: 'button',
+          onClick: onDismissError,
+          style: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', fontSize: 14, lineHeight: 1, padding: '0 2px', flexShrink: 0 },
+        }, '×')))
     }
 
     // Clean Robot Icon for Left Primary Navigation (`sidebar.panellist` -> `Bots`)
@@ -368,7 +463,10 @@ window.__ModuleLoader__.load({
     // =========================================================================
     // STANDALONE 3-PANE SUPER-AGENT / BOT OS WORKSPACE (`BotsStudioApp`)
     // =========================================================================
-    function BotsStudioApp() {
+    function BotsStudioApp(props) {
+      const Portal = props && typeof props.useDocumentPortal === 'function'
+        ? props.useDocumentPortal()
+        : null
       const [dash, setDash] = React.useState(null)
       const [loadingDash, setLoadingDash] = React.useState(true)
       const [selectedBotId, setSelectedBotId] = React.useState('')
@@ -384,6 +482,9 @@ window.__ModuleLoader__.load({
       const [createModalOpen, setCreateModalOpen] = React.useState(false)
       const [teamModalOpen, setTeamModalOpen] = React.useState(false)
       const [editingBot, setEditingBot] = React.useState(null)
+      const [modalError, setModalError] = React.useState(null)
+      const [settingsBusy, setSettingsBusy] = React.useState(false)
+      const [provisioningEnv, setProvisioningEnv] = React.useState(false)
 
       // Create Bot Form
       const [tplId, setTplId] = React.useState('web-operator')
@@ -423,6 +524,9 @@ window.__ModuleLoader__.load({
       const [rtBusy, setRtBusy] = React.useState(false)
 
       const streamEndRef = React.useRef(null)
+      const creatingRef = React.useRef(false)
+      const creatingTeamRef = React.useRef(false)
+      const rtBusyRef = React.useRef(false)
 
       const notify = (type, text) => {
         setBanner({ type, text })
@@ -597,12 +701,18 @@ window.__ModuleLoader__.load({
       }
 
       const handleCreateBot = async (e) => {
-        e.preventDefault()
+        if (e && typeof e.preventDefault === 'function') e.preventDefault()
+        if (creatingRef.current || creating) return
+        creatingRef.current = true
+        setModalError(null)
         setCreating(true)
         try {
+          const pickedTpl = templates.find(t => t.id === tplId)
+          const defaultBase = (pickedTpl && pickedTpl.defaultName) || ('dsh-bot-' + tplId)
+          const resolvedName = newBotName.trim() || pickUniqueName(defaultBase, bots)
           const res = await apiAction('createBot', {
             templateId: tplId,
-            name: newBotName.trim() || undefined,
+            name: resolvedName,
             description: newBotDesc.trim() || undefined,
             defaultRuntime: 'cloud',
             approvalMode: newApproval,
@@ -611,6 +721,7 @@ window.__ModuleLoader__.load({
             vaultIds: newVaultIds,
           })
           setCreateModalOpen(false)
+          setModalError(null)
           setNewBotName('')
           setNewBotDesc('')
           setSelectedBotId(res.bot.id)
@@ -619,23 +730,36 @@ window.__ModuleLoader__.load({
           notify('ok', '已创建专属 Bot ' + res.bot.avatar + ' ' + res.bot.name + '（已挂载 Qoder Cloud 常驻云电脑与持久记忆库）！')
           await loadDashboard(true)
         } catch (err) {
-          notify('err', '创建失败：' + String(err.message || err))
+          const errMsg = '创建失败：' + String(err.message || err)
+          setModalError(errMsg)
+          notify('err', errMsg)
         } finally {
+          creatingRef.current = false
           setCreating(false)
         }
       }
 
       const handleCreateTeam = async (e) => {
-        e.preventDefault()
-        if (!teamName.trim() || teamMembers.length === 0) return
+        if (e && typeof e.preventDefault === 'function') e.preventDefault()
+        if (creatingTeamRef.current || creatingTeam) return
+        setModalError(null)
+        if (teamMembers.length === 0) {
+          const errMsg = '请至少选择 1 个协同组成员（现有 Bot 或内置专家模板）'
+          setModalError(errMsg)
+          notify('err', errMsg)
+          return
+        }
+        const resolvedTeamName = teamName.trim() || pickUniqueName('dsh-super-squad', bots)
+        creatingTeamRef.current = true
         setCreatingTeam(true)
         try {
           const res = await apiAction('createTeam', {
-            name: teamName.trim(),
+            name: resolvedTeamName,
             description: teamDesc.trim() || undefined,
             members: teamMembers,
           })
           setTeamModalOpen(false)
+          setModalError(null)
           setTeamName('')
           setTeamDesc('')
           setSelectedBotId(res.team.id)
@@ -644,8 +768,11 @@ window.__ModuleLoader__.load({
           notify('ok', '已组建 Super Agent 协同组 👥 ' + res.team.name + '（Router 主控 + ' + res.members.length + ' 个专业子 Bot）！')
           await loadDashboard(true)
         } catch (err) {
-          notify('err', '组建失败：' + String(err.message || err))
+          const errMsg = '组建失败：' + String(err.message || err)
+          setModalError(errMsg)
+          notify('err', errMsg)
         } finally {
+          creatingTeamRef.current = false
           setCreatingTeam(false)
         }
       }
@@ -670,6 +797,7 @@ window.__ModuleLoader__.load({
 
       return h('div', {
         'data-testid': 'qoder-bots-studio-page',
+        'data-window-drag-controls': '',
         style: {
           width: '100%',
           height: '100%',
@@ -697,10 +825,10 @@ window.__ModuleLoader__.load({
           boxSizing: 'border-box',
         },
       },
-      // Left Header
+      // Left Header (clears macOS traffic lights & shell.leading controls when sidebar is collapsed)
       h('div', {
         style: {
-          padding: '16px 14px 12px',
+          padding: 'calc(14px + min(var(--dsh-frame-leading-clearance, 0px), 36px)) 14px 12px',
           borderBottom: '1px solid var(--dsw-alias-line-primary, rgba(128,138,158,0.14))',
           display: 'flex',
           flexDirection: 'column',
@@ -733,14 +861,14 @@ window.__ModuleLoader__.load({
             type: 'button',
             'data-testid': 'qoder-open-team-modal-btn',
             title: '组建 Router + Workers 多智能体协同组',
-            onClick: () => setTeamModalOpen(true),
+            onClick: () => { setModalError(null); setTeamModalOpen(true) },
             style: Object.assign({}, S.btnSecondary(false, false), { padding: '5px 8px', fontSize: 11.5, whiteSpace: 'nowrap' }),
           }, '👥 Team'),
           h('button', {
             type: 'button',
             'data-testid': 'qoder-open-create-modal-btn',
             title: '新建常驻云电脑 Bot',
-            onClick: () => setCreateModalOpen(true),
+            onClick: () => { setModalError(null); setCreateModalOpen(true) },
             style: Object.assign({}, S.btnPrimary(false), { padding: '5px 10px', fontSize: 11.5, whiteSpace: 'nowrap' }),
           }, '+ 新建'),
         ),
@@ -885,7 +1013,10 @@ window.__ModuleLoader__.load({
           type: 'button',
           'data-testid': 'qoder-provision-cloud-computer-btn',
           title: '开通一台新的 Qoder Cloud 持久化云电脑 (runtime_mode=shared)',
+          disabled: provisioningEnv,
           onClick: async () => {
+            if (provisioningEnv) return
+            setProvisioningEnv(true)
             try {
               const res = await apiAction('provisionCloudComputer', {
                 name: 'dsh-cloud-computer-' + Math.random().toString(36).slice(2, 6),
@@ -895,6 +1026,8 @@ window.__ModuleLoader__.load({
               await Promise.all([loadDashboard(true), pollWorkspace()])
             } catch (err) {
               notify('err', '开通云电脑失败：' + String(err.message || err))
+            } finally {
+              setProvisioningEnv(false)
             }
           },
           style: {
@@ -905,9 +1038,10 @@ window.__ModuleLoader__.load({
             padding: '2px 7px',
             fontSize: 10.5,
             fontWeight: 600,
-            cursor: 'pointer',
+            cursor: provisioningEnv ? 'not-allowed' : 'pointer',
+            opacity: provisioningEnv ? 0.65 : 1,
           },
-        }, '+ 云电脑'),
+        }, provisioningEnv ? '开通中…' : '+ 云电脑'),
       ),
       h('select', {
         value: activeEnvId || (environments[0] && environments[0].id) || '',
@@ -984,7 +1118,7 @@ window.__ModuleLoader__.load({
           type: 'button',
           'data-testid': 'qoder-config-bot-btn-' + activeBot.name,
           title: '配置 Bot 权限门禁 / 重置云电脑实例',
-          onClick: () => setEditingBot(activeBot),
+          onClick: () => { setModalError(null); setEditingBot(activeBot) },
           style: S.btnSecondary(false, false),
         }, '⚙️')),
       ),
@@ -1473,8 +1607,12 @@ window.__ModuleLoader__.load({
               if (entry.content !== undefined) {
                 setMemContent(entry.content)
               } else if (memStore && memStore.id) {
-                const full = await apiAction('readMemory', { memoryStoreId: memStore.id, memoryId: entry.id })
-                setMemContent((full.entry && full.entry.content) || '')
+                try {
+                  const full = await apiAction('readMemory', { memoryStoreId: memStore.id, memoryId: entry.id })
+                  setMemContent((full.entry && full.entry.content) || '')
+                } catch (err) {
+                  notify('err', '读取记忆失败：' + String(err.message || err))
+                }
               }
             },
             style: {
@@ -1548,13 +1686,18 @@ window.__ModuleLoader__.load({
       h('form', {
         onSubmit: async (e) => {
           e.preventDefault()
-          if (!rtName.trim() || !rtPrompt.trim()) return
+          if (rtBusy) return
+          if (!rtPrompt.trim()) {
+            notify('err', '请填写无人值守巡检目标后再部署')
+            return
+          }
+          const finalRtName = rtName.trim() || ('定时巡检-' + ((activeBot && activeBot.name) || 'bot'))
           setRtBusy(true)
           try {
             const cronExpr = rtPreset === 'manual' ? undefined : (rtPreset === 'custom' ? rtCustomCron : rtPreset)
             const res = await apiAction('createRoutine', {
               botId: selectedBotId || undefined,
-              name: rtName.trim(),
+              name: finalRtName,
               cronExpression: cronExpr,
               timezone: 'Asia/Shanghai',
               taskPrompt: rtPrompt.trim(),
@@ -1579,7 +1722,7 @@ window.__ModuleLoader__.load({
           type: 'text',
           value: rtName,
           onChange: e => setRtName(e.target.value),
-          placeholder: '巡检名称，例如：每日早间线上健康度与 PR 摘要',
+          placeholder: '巡检名称（留空自动生成），例如：每日早间线上健康度摘要',
           style: S.input,
         }),
         h('select', {
@@ -1892,19 +2035,10 @@ window.__ModuleLoader__.load({
       // =======================================================================
       // MODAL 1: Create Standalone Cloud Bot
       // =======================================================================
-      createModalOpen && h('div', {
-        style: {
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          background: 'rgba(15, 23, 42, 0.48)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        },
-        onClick: (e) => { if (e.target === e.currentTarget) setCreateModalOpen(false) },
+      createModalOpen && h(ModalOverlay, {
+        Portal,
+        testId: 'qoder-create-bot-backdrop',
+        onClose: () => { setCreateModalOpen(false); setModalError(null) },
       },
       h('form', {
         'data-testid': 'qoder-create-bot-modal',
@@ -1920,12 +2054,18 @@ window.__ModuleLoader__.load({
           flexDirection: 'column',
           gap: 14,
           boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
+          WebkitAppRegion: 'no-drag',
         }),
       },
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
         h('h2', { style: { margin: 0, fontSize: 17.5, fontWeight: 700 } }, '+ 新建常驻云电脑 Bot (Powered by Qoder Cloud Agents)'),
-        h('button', { type: 'button', onClick: () => setCreateModalOpen(false), style: S.btnSecondary(false, false) }, '关闭'),
+        h('button', { type: 'button', onClick: () => { setCreateModalOpen(false); setModalError(null) }, style: S.btnSecondary(false, false) }, '关闭'),
       ),
+      h(ModalInlineAlerts, {
+        unconfigured: Boolean(dash && dash.configured === false),
+        errorText: modalError,
+        onDismissError: () => setModalError(null),
+      }),
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 9 } },
         templates.map(tpl => h('button', {
           key: tpl.id,
@@ -1953,8 +2093,8 @@ window.__ModuleLoader__.load({
           type: 'text',
           'data-testid': 'qoder-create-name-input',
           value: newBotName,
-          onChange: e => setNewBotName(e.target.value),
-          placeholder: 'Bot 名称（留空默认 dsh-bot-' + tplId + '）',
+          onChange: e => { setNewBotName(e.target.value); if (modalError) setModalError(null) },
+          placeholder: 'Bot 名称（留空默认 ' + pickUniqueName(((templates.find(t => t.id === tplId) || {}).defaultName) || ('dsh-bot-' + tplId), bots) + '）',
           style: S.input,
         }),
         h('input', {
@@ -2017,49 +2157,53 @@ window.__ModuleLoader__.load({
         }),
       ),
       h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 10 } },
-        h('button', { type: 'button', onClick: () => setCreateModalOpen(false), style: S.btnSecondary(false, false) }, '取消'),
-        h('button', { type: 'submit', 'data-testid': 'qoder-submit-create-bot', disabled: creating, style: S.btnPrimary(creating) }, creating ? '分配云电脑中…' : '创建 Bot'),
+        h('button', { type: 'button', onClick: () => { setCreateModalOpen(false); setModalError(null) }, style: S.btnSecondary(false, false) }, '取消'),
+        h('button', { type: 'submit', 'data-testid': 'qoder-submit-create-bot', onClick: handleCreateBot, disabled: creating, style: S.btnPrimary(creating) }, creating ? '分配云电脑中…' : '创建 Bot'),
       ))),
 
       // =======================================================================
       // MODAL 2: Assemble Super-Agent Router + Workers Team
       // =======================================================================
-      teamModalOpen && h('div', {
-        style: {
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          background: 'rgba(15, 23, 42, 0.48)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        },
-        onClick: (e) => { if (e.target === e.currentTarget) setTeamModalOpen(false) },
+      teamModalOpen && h(ModalOverlay, {
+        Portal,
+        testId: 'qoder-create-team-backdrop',
+        onClose: () => { setTeamModalOpen(false); setModalError(null) },
       },
       h('form', {
+        'data-testid': 'qoder-create-team-modal',
         onSubmit: handleCreateTeam,
         style: Object.assign({}, S.card, {
           width: '100%',
           maxWidth: 560,
+          maxHeight: '88vh',
+          overflowY: 'auto',
           background: 'var(--dsw-alias-bg-base, #ffffff)',
           padding: 24,
           display: 'flex',
           flexDirection: 'column',
           gap: 14,
           boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
+          WebkitAppRegion: 'no-drag',
         }),
       },
-      h('h2', { style: { margin: 0, fontSize: 17.5, fontWeight: 700 } }, '👥 组建 Super Agent 协同组 (Router + Multi-Worker)'),
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        h('h2', { style: { margin: 0, fontSize: 17.5, fontWeight: 700 } }, '👥 组建 Super Agent 协同组 (Router + Multi-Worker)'),
+        h('button', { type: 'button', onClick: () => { setTeamModalOpen(false); setModalError(null) }, style: S.btnSecondary(false, false) }, '关闭'),
+      ),
       h('div', { style: { fontSize: 12.5, opacity: 0.75, lineHeight: '18px' } },
         '由单一主控 Router 承接目标，在 Qoder Cloud 沙箱内并行派生多个隔离上下文的专业子 Bot 线程并汇总成果。',
       ),
+      h(ModalInlineAlerts, {
+        unconfigured: Boolean(dash && dash.configured === false),
+        errorText: modalError,
+        onDismissError: () => setModalError(null),
+      }),
       h('input', {
         type: 'text',
+        'data-testid': 'qoder-team-name-input',
         value: teamName,
-        onChange: e => setTeamName(e.target.value),
-        placeholder: '协同组名称，例如 dsh-super-squad',
+        onChange: e => { setTeamName(e.target.value); if (modalError) setModalError(null) },
+        placeholder: '协同组名称（留空默认 ' + pickUniqueName('dsh-super-squad', bots) + '）',
         style: S.input,
       }),
       h('input', {
@@ -2069,49 +2213,52 @@ window.__ModuleLoader__.load({
         placeholder: '职责说明（可选）…',
         style: S.input,
       }),
-      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
-        bots.filter(b => !b.isTeam).map(b => {
-          const on = teamMembers.includes(b.id)
-          return h('button', {
-            key: b.id,
-            type: 'button',
-            onClick: () => setTeamMembers(prev => on ? prev.filter(x => x !== b.id) : prev.concat([b.id])),
-            style: S.btnSecondary(on, false),
-          }, (on ? '✓ ' : '+ ') + b.avatar + ' ' + b.name)
-        }),
-        templates.map(tpl => {
-          const on = teamMembers.includes(tpl.id)
-          return h('button', {
-            key: 'tpl_' + tpl.id,
-            type: 'button',
-            onClick: () => setTeamMembers(prev => on ? prev.filter(x => x !== tpl.id) : prev.concat([tpl.id])),
-            style: S.btnSecondary(on, false),
-          }, (on ? '✓ ' : '+ ') + tpl.avatar + ' ' + tpl.id)
-        }),
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+        h('div', { style: { fontSize: 12, fontWeight: 600, opacity: 0.78 } },
+          '选择协同组子智能体成员（已选 ' + teamMembers.length + ' 个）：',
+        ),
+        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
+          bots.filter(b => !b.isTeam).map(b => {
+            const on = teamMembers.includes(b.id)
+            return h('button', {
+              key: b.id,
+              type: 'button',
+              onClick: () => {
+                setTeamMembers(prev => on ? prev.filter(x => x !== b.id) : prev.concat([b.id]))
+                if (modalError) setModalError(null)
+              },
+              style: S.btnSecondary(on, false),
+            }, (on ? '✓ ' : '+ ') + b.avatar + ' ' + b.name)
+          }),
+          templates.map(tpl => {
+            const on = teamMembers.includes(tpl.id)
+            return h('button', {
+              key: 'tpl_' + tpl.id,
+              type: 'button',
+              onClick: () => {
+                setTeamMembers(prev => on ? prev.filter(x => x !== tpl.id) : prev.concat([tpl.id]))
+                if (modalError) setModalError(null)
+              },
+              style: S.btnSecondary(on, false),
+            }, (on ? '✓ ' : '+ ') + tpl.avatar + ' ' + tpl.id)
+          }),
+        ),
       ),
       h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 10 } },
-        h('button', { type: 'button', onClick: () => setTeamModalOpen(false), style: S.btnSecondary(false, false) }, '取消'),
-        h('button', { type: 'submit', disabled: creatingTeam, style: S.btnPrimary(creatingTeam) }, creatingTeam ? '组建中…' : '组建协同组'),
+        h('button', { type: 'button', onClick: () => { setTeamModalOpen(false); setModalError(null) }, style: S.btnSecondary(false, false) }, '取消'),
+        h('button', { type: 'submit', 'data-testid': 'qoder-submit-create-team', onClick: handleCreateTeam, disabled: creatingTeam, style: S.btnPrimary(creatingTeam) }, creatingTeam ? '组建中…' : '组建协同组'),
       ))),
 
       // =======================================================================
       // MODAL 3: Bot Settings & Reset Cloud Computer
       // =======================================================================
-      editingBot && h('div', {
-        style: {
-          position: 'fixed',
-          inset: 0,
-          zIndex: 9999,
-          background: 'rgba(15, 23, 42, 0.48)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        },
-        onClick: (e) => { if (e.target === e.currentTarget) setEditingBot(null) },
+      editingBot && h(ModalOverlay, {
+        Portal,
+        testId: 'qoder-bot-settings-backdrop',
+        onClose: () => { setEditingBot(null); setModalError(null) },
       },
       h('div', {
+        'data-testid': 'qoder-bot-settings-modal',
         style: Object.assign({}, S.card, {
           width: '100%',
           maxWidth: 480,
@@ -2121,58 +2268,110 @@ window.__ModuleLoader__.load({
           flexDirection: 'column',
           gap: 14,
           boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
+          WebkitAppRegion: 'no-drag',
         }),
       },
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
         h('h3', { style: { margin: 0, fontSize: 16 } }, '⚙️ ' + editingBot.avatar + ' ' + editingBot.name + ' · 云电脑设置'),
-        h('button', { type: 'button', onClick: () => setEditingBot(null), style: S.btnSecondary(false, false) }, '关闭'),
+        h('button', { type: 'button', onClick: () => { setEditingBot(null); setModalError(null) }, style: S.btnSecondary(false, false) }, '关闭'),
       ),
+      h(ModalInlineAlerts, {
+        unconfigured: Boolean(dash && dash.configured === false),
+        errorText: modalError,
+        onDismissError: () => setModalError(null),
+      }),
       !editingBot.isTeam && h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
         h('button', {
           type: 'button',
-          style: S.btnSecondary(editingBot.approvalMode === 'gated', false),
+          disabled: settingsBusy,
+          style: S.btnSecondary(editingBot.approvalMode === 'gated', settingsBusy),
           onClick: async () => {
-            const nextMode = editingBot.approvalMode === 'gated' ? 'auto' : 'gated'
-            const res = await apiAction('updateBot', { botId: editingBot.id, approvalMode: nextMode })
-            setEditingBot(res.bot)
-            notify('ok', '已切换人类审批门禁：' + (nextMode === 'gated' ? '🛡️ 敏感操作需审批' : '⚡ 全自主执行'))
-            await loadDashboard(true)
+            if (settingsBusy) return
+            setModalError(null)
+            setSettingsBusy(true)
+            try {
+              const nextMode = editingBot.approvalMode === 'gated' ? 'auto' : 'gated'
+              const res = await apiAction('updateBot', { botId: editingBot.id, approvalMode: nextMode })
+              setEditingBot(res.bot)
+              notify('ok', '已切换人类审批门禁：' + (nextMode === 'gated' ? '🛡️ 敏感操作需审批' : '⚡ 全自主执行'))
+              await loadDashboard(true)
+            } catch (err) {
+              const errMsg = String(err.message || err)
+              setModalError(errMsg)
+              notify('err', errMsg)
+            } finally {
+              setSettingsBusy(false)
+            }
           },
         }, editingBot.approvalMode === 'gated' ? '🛡️ 审批门禁：开启' : '⚡ 审批门禁：全自主'),
         h('button', {
           type: 'button',
-          style: S.btnSecondary(editingBot.browserEnabled, false),
+          disabled: settingsBusy,
+          style: S.btnSecondary(editingBot.browserEnabled, settingsBusy),
           onClick: async () => {
-            const res = await apiAction('updateBot', { botId: editingBot.id, browserEnabled: !editingBot.browserEnabled })
-            setEditingBot(res.bot)
-            notify('ok', '已更新 Cloud Chrome 开关')
-            await loadDashboard(true)
+            if (settingsBusy) return
+            setModalError(null)
+            setSettingsBusy(true)
+            try {
+              const res = await apiAction('updateBot', { botId: editingBot.id, browserEnabled: !editingBot.browserEnabled })
+              setEditingBot(res.bot)
+              notify('ok', '已更新 Cloud Chrome 开关')
+              await loadDashboard(true)
+            } catch (err) {
+              const errMsg = String(err.message || err)
+              setModalError(errMsg)
+              notify('err', errMsg)
+            } finally {
+              setSettingsBusy(false)
+            }
           },
         }, editingBot.browserEnabled ? '🌐 Cloud Chrome：已开启' : '🌐 Cloud Chrome：已关闭'),
       ),
       h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 10, paddingTop: 10, borderTop: '1px solid rgba(128,138,158,0.18)' } },
         h('button', {
           type: 'button',
-          style: S.btnSecondary(false, false),
+          disabled: settingsBusy,
+          style: S.btnSecondary(false, settingsBusy),
           onClick: async () => {
+            if (settingsBusy) return
+            setModalError(null)
+            setSettingsBusy(true)
             try {
               const res = await apiAction('openBotComputer', { botId: editingBot.id, reset: true })
               setEditingBot(res.bot)
               notify('ok', '🔄 已重置为全新云电脑沙箱实例，长期记忆库完整保留！')
               await Promise.all([loadDashboard(true), pollWorkspace()])
             } catch (err) {
-              notify('err', String(err.message || err))
+              const errMsg = String(err.message || err)
+              setModalError(errMsg)
+              notify('err', errMsg)
+            } finally {
+              setSettingsBusy(false)
             }
           },
         }, '🔄 重置云电脑（保留记忆）'),
         h('button', {
           type: 'button',
-          style: S.btnDanger(false),
+          disabled: settingsBusy,
+          style: S.btnDanger(settingsBusy),
           onClick: async () => {
-            await apiAction('archiveBot', { botId: editingBot.id })
-            setEditingBot(null)
-            notify('ok', '已归档 Bot ' + editingBot.name)
-            await loadDashboard(true)
+            if (settingsBusy) return
+            setModalError(null)
+            setSettingsBusy(true)
+            try {
+              await apiAction('archiveBot', { botId: editingBot.id })
+              const archivedName = editingBot.name
+              setEditingBot(null)
+              setModalError(null)
+              notify('ok', '已归档 Bot ' + archivedName)
+              await loadDashboard(true)
+            } catch (err) {
+              const errMsg = String(err.message || err)
+              setModalError(errMsg)
+              notify('err', errMsg)
+            } finally {
+              setSettingsBusy(false)
+            }
           },
         }, '归档 Bot'),
       ))))
