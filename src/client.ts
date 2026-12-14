@@ -214,6 +214,9 @@ export interface DeploymentRunView {
 }
 
 export interface SessionView {
+  readonly agent?: { id?: string } | string
+  readonly agent_id?: string
+  readonly archived_at?: string | null
   readonly id: string
   readonly status: 'idle' | 'running' | 'rescheduling' | 'terminated' | string
   readonly environment_id?: string
@@ -429,6 +432,16 @@ export class QoderCloudClient {
     }, post(signal)) as Promise<unknown> as Promise<MemoryStoreView>)
   }
 
+  async memoryVersions(store: string, memory: string, signal: AbortSignal) {
+    const versions = []
+    for await (const row of this.sdk.memoryStores.memoryVersions.list(store, {memory_id:memory, limit:20, view:'full'}, {signal})) {
+      versions.push({id:row.id, time:row.created_at, source:row.created_by?.type, content:row.content,
+        session:row.created_by?.type==='session_actor' ? row.created_by.session_id : undefined})
+      if (versions.length === 20) break
+    }
+    return versions
+  }
+
   listMemories(memoryStoreId: string, signal?: AbortSignal): Promise<CursorPage<MemoryEntryView>> {
     return this.call(signal, async () => {
       const raw = await collect(this.sdk.memoryStores.memories.list(memoryStoreId, { limit: 100 }, { signal: signal ?? null }))
@@ -468,7 +481,7 @@ export class QoderCloudClient {
     return this.call(signal, () => this.sdk.memoryStores.memories.update(memoryId, {
       memory_store_id: memoryStoreId,
       content: params.content,
-      ...params.contentSha256 === undefined ? {} : { content_sha256: params.contentSha256 },
+      ...params.contentSha256 === undefined ? {} : {precondition: {type:'content_sha256' as const, content_sha256:params.contentSha256}},
     }, post(signal)) as Promise<unknown> as Promise<MemoryEntryView>)
   }
 
@@ -641,9 +654,9 @@ export class QoderCloudClient {
     }))
   }
 
-  listSessionEvents(sessionId: string, signal?: AbortSignal): Promise<CursorPage<SessionEvent>> {
+  listSessionEvents(sessionId: string, signal?: AbortSignal, afterId?: string): Promise<CursorPage<SessionEvent>> {
     return this.call(signal, async () => ({
-      data: await collect(this.sdk.sessions.events.list(sessionId, { limit: 100 }, { signal: signal ?? null })) as unknown as SessionEvent[],
+      data: await collect(this.sdk.sessions.events.list(sessionId, { limit: 100, ...(afterId ? {after_id:afterId} : {}) }, { signal: signal ?? null })) as unknown as SessionEvent[],
     }))
   }
 

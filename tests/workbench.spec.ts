@@ -1,0 +1,443 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { startMockQoder } from './mock-server.ts'
+import {
+  BotManager,
+  QoderCloudClient,
+  DreamManager,
+  RoutineManager,
+  LiveSessionTracker,
+  createBotApiHandlers,
+  projectSessionEventsToMessages,
+} from '../src/index.ts'
+import { renderMarkdown } from '../src/ui/markdown.js'
+import { connectionLabel, groupEnvironments, rosterSummary, taskStatus } from '../src/ui/status.js'
+
+test('unknown credentials, no Bot and idle are different states', () => {
+  const dash = { configured: true }
+  assert.equal(connectionLabel(dash, null, null, '401 invalid pt-token'), '凭证失效')
+  assert.equal(connectionLabel(dash, null, null), '未选择 Bot')
+  assert.equal(connectionLabel(dash, {}, {}), '未绑定')
+  assert.equal(connectionLabel(dash, {}, { remoteSession: { status: 'idle' } }), '空闲')
+  assert.equal(connectionLabel(dash, {}, { environment: { runtime: { status: 'sleeping' } } }), '已休眠')
+  const envs = [
+    { id: 'env_a', name: '重复' },
+    { id: 'env_b', name: '重复' },
+  ]
+  assert.deepEqual(groupEnvironments(envs, 'env_b', [], 'env_a'), [['其他环境', [envs[0]]]])
+})
+
+test('ordinary images never become screenshots during a live run or replay', () => {
+  const tracker = new LiveSessionTracker()
+  tracker.recordToolUse('s', 'u', 'browser_navigate', {}, '')
+  tracker.recordArtifact('s', { fileId: 'img', filename: 'portrait.png' })
+  assert.equal(tracker.getComputer('s')?.latestBrowserFrame, undefined)
+  projectSessionEventsToMessages(
+    ['chart.png', 'viewport-1.png', 'viewport-2.png', 'picture.png'].map((name, i) => ({
+      id: String(i),
+      type: 'agent.artifact_delivered',
+      file_id: String(i),
+      original_filename: name,
+      processed_at: new Date(1000 * i).toISOString(),
+    })),
+    's',
+    tracker,
+  )
+  assert.equal(tracker.getComputer('s')?.latestBrowserFrame?.filename, 'viewport-2.png')
+})
+
+test('automatic links end before Chinese punctuation without altering code or explicit URLs', () => {
+  const output = renderMarkdown(
+    '页面 https://iana.org/help/example-domains，未访问该目标。另见 https://example.org/中文。',
+  )
+  assert.match(output, /href="https:\/\/iana.org\/help\/example-domains"/)
+  assert.ok(output.includes('</a>，未访问该目标。'))
+  assert.ok(output.includes('href="https://example.org/%E4%B8%AD%E6%96%87"'))
+  assert.equal((renderMarkdown('https://a.com/，https://b.com/。').match(/<a /g) || []).length, 2)
+  assert.ok(renderMarkdown('[链接](https://example.org/甲，乙)').includes('%EF%BC%8C'))
+  assert.ok(renderMarkdown('`https://a.com，文本`').includes('<code>https://a.com，文本</code>'))
+})
+
+test('screenshots with localized or opaque names are recognized live and after replay', () => {
+  const live = new LiveSessionTracker()
+  live.recordToolUse('s', '1', 'browser_screenshot', {}, '')
+  live.recordToolUse('s', '2', 'DeliverArtifacts', { files: [{}] }, '')
+  assert.equal(live.recordArtifact('s', { fileId: 'f', filename: 'test-asset.png' }).isBrowserFrame, true)
+  assert.equal(live.recordArtifact('s', { fileId: 'g', filename: 'chart.png' }).isBrowserFrame, false)
+  const replay = new LiveSessionTracker()
+  projectSessionEventsToMessages(
+    [
+      { id: '1', type: 'agent.tool_use', name: 'browser_screenshot' },
+      { id: '2', type: 'agent.tool_use', name: 'DeliverArtifacts', input: { files: [{}] } },
+      { id: '3', type: 'agent.artifact_delivered', file_id: 'f', original_filename: 'test-asset.png' },
+      { id: '4', type: 'agent.artifact_delivered', file_id: 'g', original_filename: 'example-首页首屏.png' },
+      { id: '5', type: 'agent.tool_use', name: 'browser_screenshot' },
+      { id: '6', type: 'user.message', content: [{ type: 'text', text: '画图' }] },
+      { id: '7', type: 'agent.artifact_delivered', file_id: 'h', original_filename: 'chart.png' },
+    ],
+    's',
+    replay,
+  )
+  assert.deepEqual(
+    replay.getComputer('s')?.artifacts.map((a) => a.isBrowserFrame),
+    [true, true, false],
+  )
+})
+
+test('Chinese names round-trip with safe disposition for both preview and download', async (t) => {
+  const { api, client } = await fixture(t)
+  client.downloadFile = async () => new Uint8Array([137, 80, 78, 71])
+  const filename = 'example-首页首屏.png'
+  for (const inline of [0, 1]) {
+    const res = await api.handleFileFetch(
+      new Request(
+        'http://localhost/api/qoder-bots/file?id=f&name=' +
+          encodeURIComponent(filename) +
+          '&inline=' +
+          inline,
+      ),
+    )
+    assert.equal(res.status, 200)
+    const value = res.headers.get('content-disposition')!
+    assert.ok(value.startsWith(inline ? 'inline;' : 'attachment;'))
+    assert.equal(decodeURIComponent(value.split("filename*=UTF-8''")[1]!), filename)
+    assert.equal(res.headers.get('content-type'), 'image/png')
+  }
+})
+
+test('status and roster reflect the selected session and separate background work', () => {
+  const bot = { id: 'A' }
+  const view = {
+    computer: { status: 'idle' },
+    remoteSessionId: 'one',
+    remoteSession: { status: 'rescheduling' },
+  }
+  const label = () => connectionLabel({ configured: true }, bot, view)
+  assert.equal(label(), '重新调度中')
+  assert.equal(taskStatus(view), 'rescheduling')
+  view.remoteSession.status = 'running'
+  assert.equal(label(), '执行中')
+  assert.equal(taskStatus({ ...view, pendingApprovals: [{}] }), 'needs_approval')
+  view.remoteSession.status = 'idle'
+  const stale = { botId: 'A', remoteSessionId: 'one', status: 'running' }
+  assert.equal(rosterSummary(bot, [stale], view, label()).label, '空闲')
+  const other = { ...stale, remoteSessionId: 'two', taskTitle: '核对明细' }
+  assert.equal(rosterSummary(bot, [stale, other], view, label()).title, '核对明细')
+  view.computer.status = 'running'
+  view.remoteSession.status = 'needs_approval'
+  assert.equal(label(), '待审批')
+  view.remoteSession.status = 'terminated'
+  assert.equal(label(), '已结束')
+})
+
+test('reject concurrent and busy sends before posting and release the lock on failure', async (t) => {
+  const { act, botId, client } = await fixture(t)
+  const { remoteSessionId } = await act('newTask', { botId, title: '同时发送' })
+  const send = () => act('sendBotMessage', { botId, remoteSessionId, text: '测试' })
+  const session = await client.getSession(remoteSessionId)
+  let status = 'rescheduling'
+  client.getSession = async () => ({ ...session, status })
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let posts = 0
+  client.sendEvents = async () => {
+    posts++
+    entered.resolve()
+    await release.promise
+    throw new Error('模拟提交失败')
+  }
+  assert.match((await send()).error, /调度/)
+  status = 'running'
+  assert.match((await send()).error, /仍在执行/)
+  assert.equal(posts, 0)
+  status = 'idle'
+  const first = send()
+  await entered.promise
+  try {
+    assert.match((await send()).error, /仍在执行/)
+  } finally {
+    release.resolve()
+  }
+  assert.match((await first).error, /模拟提交失败/)
+  assert.match((await send()).error, /模拟提交失败/)
+  assert.equal(posts, 2)
+})
+
+async function fixture(t: import('node:test').TestContext) {
+  const mock = await startMockQoder({ environments: [], stream: async () => {} })
+  t.after(mock.close)
+  const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+  const persist = async () => true
+  const manager = new BotManager({
+    configured: () => ({}),
+    defaultBotName: 'test',
+    defaultTemplateId: 'web-operator',
+    defaultModel: 'ultimate',
+    autoMemory: true,
+    entryId: 'qoder-bots',
+    persist,
+  })
+  const tracker = new LiveSessionTracker()
+  const api = createBotApiHandlers({
+    manager,
+    client: async () => client,
+    baseURL: mock.baseURL,
+    persist,
+    cwd: () => process.cwd(),
+    tracker,
+    dreams: new DreamManager(manager),
+    routines: new RoutineManager({
+      manager,
+      repositoryMode: 'none',
+      gitToken: async () => undefined,
+      gitTokenEnv: 'QODER_GIT_TOKEN',
+      environmentVariables: {},
+    }),
+  })
+  const act = async (action: string, params = {}) =>
+    (await (
+      await api.handleAction(
+        new Request('http://localhost/api/qoder-bots/action', {
+          method: 'POST',
+          body: JSON.stringify({ action, ...params }),
+        }),
+      )
+    ).json()) as any
+  await act('provisionCloudComputer')
+  const { bot } = await act('createBot', { name: 'first' })
+  return { mock, api, act, botId: bot.id, store: bot.memoryStoreId, client, tracker }
+}
+
+test('separate tasks do not replace primary, wrong Bot cannot resume, incremental reads use a cursor', async (t) => {
+  const { act, botId, api, mock, client } = await fixture(t)
+  const main = await act('openBotComputer', { botId })
+  const second = await act('newTask', { botId, title: 'other' })
+  assert.ok(second.remoteSessionId, second.error)
+  assert.notEqual(second.remoteSessionId, main.remoteSessionId)
+  assert.equal((await act('openBotComputer', { botId })).remoteSessionId, main.remoteSessionId)
+  assert.equal((await act('listTasks', { botId })).tasks.length, 2)
+  const other = (await act('createBot', { name: 'second' })).bot
+  const bad = { botId: other.id, remoteSessionId: main.remoteSessionId }
+  const result = await act('sendBotMessage', { ...bad, text: 'should not be sent' })
+  assert.equal(result.ok, false)
+  assert.match(result.error, /不匹配/)
+  const read = (params: Record<string, string>) =>
+    api.handleComputerStatus(
+      new Request('http://localhost/api/qoder-bots/computer?' + new URLSearchParams(params)),
+    )
+  assert.equal((await read(bad)).ok, false)
+  const i = mock.requests.length
+  const cursors: (string | undefined)[] = []
+  client.listSessionEvents = async (_id, _signal, after) => {
+    cursors.push(after)
+    return {
+      data: after ? [] : [{ id: 'evt_1', type: 'user.message', content: [{ type: 'text', text: 'hello' }] }],
+    }
+  }
+  assert.ok((await read({ botId })).ok)
+  const next = (await (await read({ botId })).json()) as any
+  assert.deepEqual(cursors, [undefined, 'evt_1'])
+  assert.equal(next.messages[0].text, 'hello')
+  assert.equal(
+    mock.requests.slice(i).some((r) => r.path === '/agents'),
+    false,
+  )
+})
+
+test('archive only an idle independent task belonging to the selected Bot', async (t) => {
+  const { act, botId, client, mock } = await fixture(t)
+  const main = await act('openBotComputer', { botId })
+  const { remoteSessionId } = await act('newTask', { botId, title: '独立任务' })
+  const other = (await act('createBot', { name: '另一位助手' })).bot
+  const archive = (owner: string, id: string) => act('archiveTask', { botId: owner, remoteSessionId: id })
+  assert.equal((await archive(botId, main.remoteSessionId)).ok, false)
+  assert.equal((await archive(other.id, remoteSessionId)).ok, false)
+  const read = client.getSession.bind(client)
+  for (const status of ['rescheduling', 'running', 'needs_approval', 'terminated']) {
+    client.getSession = async (id) => ({ ...(await read(id)), status })
+    assert.equal((await archive(botId, remoteSessionId)).ok, false)
+  }
+  client.getSession = read
+  assert.ok((await archive(botId, remoteSessionId)).ok)
+  assert.equal((await archive(botId, remoteSessionId)).ok, false)
+  assert.equal((await client.getSession(remoteSessionId)).status, 'terminated')
+  assert.deepEqual(
+    mock.requests.filter((r) => r.path.endsWith('/archive')).map((r) => r.path),
+    ['/sessions/' + remoteSessionId + '/archive'],
+  )
+})
+
+test('a cloud approval still blocks sending, resetting and archiving after a local restart', async (t) => {
+  const { act, botId, client, mock } = await fixture(t)
+  const { remoteSessionId } = await act('openBotComputer', { botId })
+  const session = { ...(await client.getSession(remoteSessionId)), status: 'needs_approval' }
+  client.getSession = async () => session
+  client.listSessions = async () => ({ data: [session] })
+  client.sendEvents = async () => {
+    throw new Error('unexpected send')
+  }
+  assert.match((await act('sendBotMessage', { botId, remoteSessionId, text: '请继续' })).error, /审批/)
+  assert.match((await act('openBotComputer', { botId, reset: true })).error, /审批/)
+  assert.match((await act('archiveBot', { botId })).error, /审批/)
+  assert.ok(!mock.requests.some((r) => r.path.endsWith('/archive')))
+})
+
+test('stale, missing or cross-session decisions cannot approve a tool twice', async (t) => {
+  const { act, tracker, botId, mock } = await fixture(t)
+  const { remoteSessionId } = await act('newTask', { botId, title: '审批用例' })
+  const record = {
+    remoteSessionId,
+    botId,
+    toolUseId: 'review',
+    botName: 'first',
+    toolName: 'Write',
+    botAvatar: '',
+    rawInput: {},
+    inputSummary: 'review',
+    createdAt: new Date().toISOString(),
+  }
+  const result = tracker.registerPendingApproval(record)
+  const payload = { toolUseId: record.toolUseId, remoteSessionId }
+  const count = mock.requests.length
+  assert.equal((await act('decideApproval', payload)).ok, false)
+  assert.equal(
+    (await act('decideApproval', { ...payload, decision: 'allow', remoteSessionId: 'different' })).ok,
+    false,
+  )
+  assert.equal(tracker.listPendingApprovals().length, 1)
+  assert.equal(
+    (await act('decideApproval', { ...payload, decision: 'deny', denyMessage: '不执行' })).ok,
+    true,
+  )
+  assert.equal((await result).denyMessage, '不执行')
+  assert.equal((await act('decideApproval', { ...payload, decision: 'allow' })).ok, false)
+  assert.equal(mock.requests.length, count)
+})
+
+test('first messages from two tabs can only open one primary session', async (t) => {
+  const { act, botId, client } = await fixture(t)
+  const entered = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>()
+  let opened = 0
+  client.createSession = async () => {
+    opened++
+    entered.resolve()
+    await release.promise
+    throw new Error('创建超时')
+  }
+  const payload = { botId, text: '首条请求' }
+  const first = act('sendBotMessage', payload)
+  await entered.promise
+  try {
+    assert.match((await act('sendBotMessage', payload)).error, /正在打开主任务/)
+  } finally {
+    release.resolve()
+  }
+  assert.match((await first).error, /创建超时/)
+  assert.equal(opened, 1)
+  assert.match((await act('sendBotMessage', payload)).error, /创建超时/)
+  assert.equal(opened, 2)
+})
+
+test('idle polls reuse history and concurrent reads preserve newly received events', async (t) => {
+  const { act, botId, client, api } = await fixture(t)
+  const { remoteSessionId } = await act('newTask', { botId, title: '读取顺序' })
+  const read = async () =>
+    (await (
+      await api.handleComputerStatus(
+        new Request(
+          'http://localhost/api/qoder-bots/computer?' + new URLSearchParams({ botId, remoteSessionId }),
+        ),
+      )
+    ).json()) as any
+  const event = (id: string) => ({ id, type: 'user.message', content: [{ type: 'text', text: id }] })
+  client.listSessionEvents = async () => ({ data: [event('1')] })
+  assert.equal((await read()).messages.length, 1)
+  const entered = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>()
+  client.listSessionEvents = async () => {
+    entered.resolve()
+    await release.promise
+    return { data: [event('2')] }
+  }
+  const slow = read()
+  await entered.promise
+  client.listSessionEvents = async () => ({ data: [event('2'), event('3')] })
+  try {
+    assert.equal((await read()).messages.length, 3)
+  } finally {
+    release.resolve()
+  }
+  assert.equal((await slow).messages.length, 3)
+  client.listSessionEvents = async (_id, _signal, after) => {
+    assert.equal(after, '3')
+    return { data: [] }
+  }
+  assert.deepEqual(
+    (await read()).messages.map((m: any) => m.text),
+    ['1', '2', '3'],
+  )
+})
+
+test('settings and deletion reject stale versions and preserve newer server data', async (t) => {
+  const { act, botId, store, client } = await fixture(t)
+  const version = (await client.getAgent(botId)).version
+  const update = await act('updateBot', { botId, expectedVersion: version, description: '保留设置' })
+  assert.ok(update.ok, update.error)
+  assert.equal((await act('updateBot', { botId, expectedVersion: version, description: '过时' })).ok, false)
+  assert.equal((await client.getAgent(botId)).description, '保留设置')
+  const { entry } = await act('writeMemory', { botId, path: 'fresh.md', content: 'draft', createOnly: true })
+  const request = { botId, expectedStore: store, expectedVersion: entry.version, pathOrId: entry.id }
+  assert.equal((await act('deleteMemory', { ...request, expectedStore: 'other' })).ok, false)
+  const next = await act('writeMemory', { botId, path: 'fresh.md', content: 'changed' })
+  assert.equal((await act('deleteMemory', request)).ok, false)
+  assert.equal((await client.getMemory(store, entry.id)).content, 'changed')
+  assert.ok((await act('deleteMemory', { ...request, expectedVersion: next.entry.version })).ok)
+})
+
+test('an unavailable primary session does not create a replacement or hide a failed reset', async (t) => {
+  const { act, botId, client } = await fixture(t)
+  const main = await act('openBotComputer', { botId })
+  const get = client.getSession.bind(client)
+  client.getSession = async () => {
+    throw new Error('读取超时')
+  }
+  assert.match((await act('openBotComputer', { botId })).error, /读取超时/)
+  client.getSession = get
+  client.archiveSession = async () => {
+    throw new Error('归档失败')
+  }
+  assert.match((await act('openBotComputer', { botId, reset: true })).error, /归档失败/)
+  assert.equal((await act('openBotComputer', { botId })).remoteSessionId, main.remoteSessionId)
+})
+
+test('reject duplicate memory paths, changed versions and stale Dream previews', async (t) => {
+  const { act, botId, store, client } = await fixture(t)
+  const params = { botId, path: 'note.md', content: 'one' }
+  const saved = await act('writeMemory', params)
+  assert.ok(saved.ok, saved.error)
+  assert.equal((await act('writeMemory', { ...params, createOnly: true })).ok, false)
+  assert.equal((await act('writeMemory', { ...params, expectedVersion: -1 })).ok, false)
+  const result = await act('startDream', { botId, previewOnly: true, waitMs: 0 })
+  assert.equal(result.outcome.switched, false)
+  await client.getDream(result.outcome.dream.id)
+  const preview = await act('previewDream', { botId })
+  assert.ok(preview.ok, preview.error)
+  assert.equal((await act('inspectMemories', { botId })).store.id, store)
+  const select = {
+    botId,
+    dreamId: preview.id,
+    paths: ['consolidated-summary.md'],
+    revision: preview.revision,
+  }
+  await act('writeMemory', { ...params, content: 'changed' })
+  assert.equal((await act('applyDream', select)).ok, false)
+  const current = await act('previewDream', { botId })
+  const apply = await act('applyDream', { ...select, revision: current.revision })
+  assert.ok(apply.outcome?.switched, apply.error)
+  const state = await act('inspectMemories', { botId })
+  const entry = state.entries.find((item: any) => item.path === 'note.md')
+  assert.equal((await client.getMemory(state.store.id, entry.id)).content, 'changed')
+  assert.equal((await act('rollbackDream', { botId })).ok, true)
+  assert.equal((await act('inspectMemories', { botId })).store.id, store)
+})

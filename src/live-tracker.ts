@@ -53,6 +53,7 @@ export interface ApprovalDecision {
 }
 
 export interface LiveCloudComputerState {
+  taskTitle?: string | undefined
   remoteSessionId: string
   dshSessionId?: string | undefined
   botId?: string | undefined
@@ -83,6 +84,30 @@ export function defaultQoderTakeoverUrl(remoteSessionId: string, metadata?: Read
   return `https://qoder.com/cloud/sessions/${encodeURIComponent(remoteSessionId)}/browser`
 }
 
+export function isScreenshot(name: string) {
+  return /(?:^|[._ -])(?:browser[-_ ]?screenshot|screenshot|viewport|screen[-_ ]?capture)(?:[._ -]|$)|截图|截屏|首屏/i.test(name)
+}
+
+// Only the next image delivery after a capture can inherit its provenance.
+// Navigation alone, an intervening tool or a new turn must not mark later images.
+export class CaptureSequence {
+  private pending = false
+  tool(name: string, input: unknown) {
+    const tool = name.toLowerCase().split('/').at(-1)
+    if (tool === 'deliverartifacts' || tool === 'deliver_artifacts') {
+      const files = (input as {files?: unknown[]}|null)?.files
+      if (Array.isArray(files) && files.length !== 1) this.pending = false
+      return
+    }
+    this.pending = tool === 'browser_screenshot'
+  }
+  consume(name: string, contentType?: string) {
+    const captured = this.pending
+    this.pending = false
+    return isImageFilename(name, contentType) && (captured || isScreenshot(name))
+  }
+}
+
 export function isImageFilename(name: string | undefined, contentType?: string): boolean {
   if (contentType?.startsWith('image/')) return true
   if (!name) return false
@@ -99,11 +124,12 @@ export interface LocalBotBinding {
 
 export class LiveSessionTracker {
   private readonly computers = new Map<string, LiveCloudComputerState>()
+  private readonly captures = new Map<string, CaptureSequence>()
   private readonly dshBindings = new Map<string, PreboundDshSession>()
   private readonly localBotBindings = new Map<string, LocalBotBinding>()
   private readonly pendingApprovals = new Map<string, PendingApprovalItem>()
   private readonly approvalWaiters = new Map<string, (decision: ApprovalDecision) => void>()
-  private lastSawBrowserTool = new Set<string>()
+
 
   /** Pre-bind a DSH session to a specific remote Qoder Cloud session (Cloud Execution Mode). */
   bindDshSession(binding: PreboundDshSession): void {
@@ -219,6 +245,7 @@ export class LiveSessionTracker {
   setStatus(remoteSessionId: string, status: LiveCloudComputerState['status']): void {
     const comp = this.ensureComputer({ remoteSessionId })
     comp.status = status
+    if (status === 'idle') this.captures.delete(remoteSessionId)
     comp.updatedAt = new Date().toISOString()
   }
 
@@ -231,13 +258,16 @@ export class LiveSessionTracker {
   ): void {
     const comp = this.ensureComputer({ remoteSessionId })
     comp.status = 'running'
+    const sequence = this.captures.get(remoteSessionId) ?? new CaptureSequence()
+    sequence.tool(toolName, input)
+    this.captures.set(remoteSessionId, sequence)
     const lower = toolName.toLowerCase()
     const rec = (input !== null && typeof input === 'object' ? input : {}) as Record<string, unknown>
 
     let kind: ActivityFeedItem['kind'] = 'tool'
     if (lower.startsWith('browser_')) {
       kind = 'browser'
-      this.lastSawBrowserTool.add(remoteSessionId)
+
       if (lower === 'browser_navigate' && typeof rec.url === 'string' && rec.url.length > 0) {
         comp.currentBrowserUrl = rec.url
       }
@@ -269,11 +299,8 @@ export class LiveSessionTracker {
     artifact: { fileId: string; filename: string; size?: number | undefined; contentType?: string | undefined },
   ): DeliveredArtifactItem {
     const comp = this.ensureComputer({ remoteSessionId })
-    const isImg = isImageFilename(artifact.filename, artifact.contentType)
-    const isBrowserFrame = isImg && (
-      /browser|screenshot|screen|page|capture|viewport/i.test(artifact.filename)
-      || this.lastSawBrowserTool.has(remoteSessionId)
-    )
+    const sequence = this.captures.get(remoteSessionId) ?? new CaptureSequence()
+    const isBrowserFrame = sequence.consume(artifact.filename, artifact.contentType)
     const item: DeliveredArtifactItem = {
       fileId: artifact.fileId,
       filename: artifact.filename,
@@ -285,13 +312,13 @@ export class LiveSessionTracker {
     if (!comp.artifacts.some(a => a.fileId === item.fileId)) {
       comp.artifacts.unshift(item)
     }
-    if (isImg && (isBrowserFrame || comp.latestBrowserFrame === undefined)) {
+    if (isBrowserFrame) {
       comp.latestBrowserFrame = item
     }
     this.pushActivity(comp, {
       id: `art_${artifact.fileId}`,
       kind: 'artifact',
-      title: isBrowserFrame ? `📸 实时画面已更新: ${artifact.filename}` : `📦 交付产物: ${artifact.filename}`,
+      title: isBrowserFrame ? `收到截图 · ${artifact.filename}` : `📦 交付产物: ${artifact.filename}`,
       detail: artifact.fileId,
       status: 'done',
       timestamp: item.timestamp,

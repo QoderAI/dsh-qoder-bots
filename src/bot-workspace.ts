@@ -18,10 +18,10 @@
  */
 
 import { API_BASE_PATH } from './bot-constants.ts'
-import type { BotManager, BotProfile } from './bot-manager.ts'
+import { toBotProfile, type BotManager, type BotProfile } from './bot-manager.ts'
 import type { CustomToolHandler } from './bot-mode.ts'
 import { delay, type QoderCloudClient, type SessionEvent } from './client.ts'
-import { isImageFilename, type ApprovalDecision, type DeliveredArtifactItem, type LiveSessionTracker } from './live-tracker.ts'
+import { CaptureSequence, isImageFilename, type ApprovalDecision, type DeliveredArtifactItem, type LiveSessionTracker } from './live-tracker.ts'
 
 export interface BotWorkspaceStep {
   readonly id: string
@@ -29,6 +29,7 @@ export interface BotWorkspaceStep {
   readonly title: string
   readonly detail?: string | undefined
   readonly status?: 'running' | 'done' | 'error' | undefined
+  readonly timestamp?: string | undefined
 }
 
 export interface BotWorkspaceArtifact {
@@ -141,6 +142,7 @@ export function projectSessionEventsToMessages(
   tracker?: LiveSessionTracker,
 ): BotWorkspaceMessage[] {
   const messages: BotWorkspaceMessage[] = []
+  let capture = new CaptureSequence()
   let currentAssistant: {
     id: string
     textParts: string[]
@@ -195,6 +197,7 @@ export function projectSessionEventsToMessages(
 
     switch (ev.type) {
       case 'user.message': {
+        capture = new CaptureSequence()
         flushAssistant(false)
         let rawText = extractText(ev.content).trim()
         // Strip legacy preamble separator if an older session had one
@@ -222,7 +225,7 @@ export function projectSessionEventsToMessages(
         if (thinking.trim().length > 0) {
           const cur = ensureAssistant(ev.id, ts)
           cur.steps.push({
-            id: ev.id,
+            id: ev.id, timestamp: ts,
             kind: 'thinking',
             title: '思考与规划',
             detail: thinking.trim().slice(0, 240),
@@ -238,9 +241,10 @@ export function projectSessionEventsToMessages(
         const cur = ensureAssistant(ev.id, ts)
         const server = typeof ev.mcp_server_name === 'string' ? `${ev.mcp_server_name}/` : ''
         const toolName = `${server}${ev.name ?? 'tool'}`
+        capture.tool(toolName, ev.input)
         const detail = summarizeInput(ev.input)
         cur.steps.push({
-          id: ev.id,
+          id: ev.id, timestamp: ts,
           kind: classifyToolKind(ev.name ?? 'tool'),
           title: toolName,
           ...detail.length > 0 ? { detail } : {},
@@ -259,6 +263,7 @@ export function projectSessionEventsToMessages(
       case 'agent.artifact_delivered': {
         const fileId = ev.file_id ?? ''
         const filename = ev.original_filename ?? fileId
+        const isBrowserFrame = capture.consume(filename, ev.content_type)
         if (fileId.length > 0) {
           const cur = ensureAssistant(ev.id, ts)
           const art = toArtifactView({
@@ -271,9 +276,9 @@ export function projectSessionEventsToMessages(
             cur.artifacts.push(art)
           }
           cur.steps.push({
-            id: ev.id,
+            id: ev.id, timestamp: ts,
             kind: 'artifact',
-            title: art.isImage ? `📸 画面同步: ${filename}` : `📦 交付产物: ${filename}`,
+            title: art.isImage ? `图片 · ${filename}` : `📦 交付产物: ${filename}`,
             detail: fileId,
             status: 'done',
           })
@@ -285,11 +290,11 @@ export function projectSessionEventsToMessages(
                 filename,
                 size: ev.size,
                 contentType: ev.content_type,
-                isBrowserFrame: art.isImage,
+                isBrowserFrame,
                 timestamp: ts ?? new Date().toISOString(),
               }
               comp.artifacts.push(item)
-              if (art.isImage && comp.latestBrowserFrame === undefined) {
+              if (item.isBrowserFrame && (!comp.latestBrowserFrame || item.timestamp >= comp.latestBrowserFrame.timestamp)) {
                 comp.latestBrowserFrame = item
               }
             }
@@ -301,7 +306,7 @@ export function projectSessionEventsToMessages(
       case 'session.thread_created': {
         const cur = ensureAssistant(ev.id, ts)
         cur.steps.push({
-          id: ev.id,
+          id: ev.id, timestamp: ts,
           kind: 'thread',
           title: `🧵 派生 Worker 子智能体: ${ev.agent_name ?? 'worker'}`,
           detail: typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined,
@@ -314,7 +319,7 @@ export function projectSessionEventsToMessages(
         const cur = ensureAssistant(ev.id, ts)
         const preview = extractText(ev.content).replace(/\s+/g, ' ').trim().slice(0, 140)
         cur.steps.push({
-          id: ev.id,
+          id: ev.id, timestamp: ts,
           kind: 'thread',
           title: `↗ 委派任务 → ${ev.to_agent_name ?? ev.to_session_thread_id ?? 'worker'}`,
           ...preview ? { detail: preview } : {},
@@ -327,7 +332,7 @@ export function projectSessionEventsToMessages(
         const cur = ensureAssistant(ev.id, ts)
         const preview = extractText(ev.content).replace(/\s+/g, ' ').trim().slice(0, 140)
         cur.steps.push({
-          id: ev.id,
+          id: ev.id, timestamp: ts,
           kind: 'thread',
           title: `↙ 收到 Worker 汇报 ← ${ev.from_agent_name ?? ev.from_session_thread_id ?? 'worker'}`,
           ...preview ? { detail: preview } : {},
@@ -339,7 +344,7 @@ export function projectSessionEventsToMessages(
       case 'session.thread_status_idle': {
         const cur = ensureAssistant(ev.id, ts)
         cur.steps.push({
-          id: ev.id,
+          id: ev.id, timestamp: ts,
           kind: 'thread',
           title: `✓ Worker 子线程已完成 (${ev.agent_name ?? ev.session_thread_id ?? 'worker'})`,
           status: 'done',
@@ -388,15 +393,28 @@ interface PendingToolRecord {
   readonly input: unknown
 }
 
+export function assertSessionOwner(session: import('./client.ts').SessionView, bot: BotProfile) {
+  const owner = typeof session.agent === 'string' ? session.agent : session.agent?.id
+  const id = owner ?? session.agent_id ?? session.metadata?.bot_id
+  if (id ? id !== bot.id : session.id !== bot.primarySessionId) throw new Error('会话与当前 Bot 不匹配，请重新选择任务')
+}
+
 export class BotWorkspaceRunner {
+  private readonly history = new Map<string, { events: SessionEvent[]; messages: BotWorkspaceMessage[] }>()
+  private readonly openingPrimary = new Set<string>()
   private readonly activeRuns = new Map<string, ActiveWorkspaceRun>()
+  private readonly submitting = new Set<string>()
 
   constructor(private readonly deps: BotWorkspaceRunnerDeps) {}
+
+  startedAt(id: string | undefined) {
+    return id ? this.activeRuns.get(id)?.startedAt : undefined
+  }
 
   isRunning(remoteSessionId: string | undefined): boolean {
     if (!remoteSessionId) return false
     const run = this.activeRuns.get(remoteSessionId)
-    return run !== undefined && !run.done
+    return this.submitting.has(remoteSessionId) || (run !== undefined && !run.done)
   }
 
   /**
@@ -409,6 +427,8 @@ export class BotWorkspaceRunner {
       botId: string
       text: string
       remoteSessionId?: string | undefined
+      timeoutMs?: number
+      files?: {name:string; type:string; data:string}[]
     },
     signal?: AbortSignal,
   ): Promise<{
@@ -428,23 +448,35 @@ export class BotWorkspaceRunner {
     const reqSignal = signal ?? AbortSignal.timeout(45_000)
     let bot: BotProfile
     let remoteSessionId: string
+    let remoteStatus: string
 
     if (params.remoteSessionId && params.remoteSessionId.trim().length > 0) {
       remoteSessionId = params.remoteSessionId.trim()
-      const bots = await this.deps.manager.listBots(c, reqSignal)
-      bot = bots.find(b => b.id === params.botId) ?? bots[0]!
-      if (!bot) throw new Error(`qoder-bots: bot "${params.botId}" not found`)
+      const [agent, session] = await Promise.all([c.getAgent(params.botId, reqSignal), c.getSession(remoteSessionId, reqSignal)])
+      bot = toBotProfile(agent)
+      assertSessionOwner(session, bot)
+      remoteStatus = session.status
+      if (session.archived_at || session.status === 'terminated') throw new Error('任务已结束，请新建任务')
     } else {
-      const ensured = await this.deps.manager.ensurePrimaryComputerSession(c, params.botId, reqSignal)
-      bot = ensured.bot
-      remoteSessionId = ensured.session.id
+      // Two tabs may race before a new Bot has a primary session ID.
+      if (this.openingPrimary.has(params.botId)) throw new Error('正在打开主任务，请稍后再发送')
+      this.openingPrimary.add(params.botId)
+      try {
+        const ensured = await this.deps.manager.ensurePrimaryComputerSession(c, params.botId, reqSignal)
+        bot = ensured.bot
+        remoteSessionId = ensured.session.id
+        remoteStatus = ensured.created ? 'idle' : ensured.session.status
+      } finally {
+        this.openingPrimary.delete(params.botId)
+      }
     }
 
-    // If a previous foreground stream loop was still open for this session, abort its follower cleanly
-    const prev = this.activeRuns.get(remoteSessionId)
-    if (prev && !prev.done) {
-      prev.controller.abort()
-      this.activeRuns.delete(remoteSessionId)
+    if (remoteStatus === 'needs_approval' || this.deps.tracker.getComputer(remoteSessionId)?.status === 'needs_approval') {
+      throw new Error('请先处理待审批操作')
+    }
+    if (remoteStatus === 'rescheduling') throw new Error('任务正在重新调度，请稍后再发送')
+    if (remoteStatus === 'running' || this.isRunning(remoteSessionId)) {
+      throw new Error('上一轮仍在执行，请等待完成后再发送')
     }
 
     this.deps.tracker.ensureComputer({
@@ -453,13 +485,31 @@ export class BotWorkspaceRunner {
       botName: bot.name,
       botAvatar: bot.avatar,
     })
-    this.deps.tracker.setStatus(remoteSessionId, 'running')
-
-    const posted = await c.sendEvents(remoteSessionId, [{
-      type: 'user.message',
-      content: [{ type: 'text', text: cleanText }],
-    }], reqSignal)
-    const userEventId = posted.data.at(-1)?.id
+    // Separate browser tabs may submit while the first upload is still in flight.
+    this.submitting.add(remoteSessionId)
+    let userEventId: string | undefined
+    try {
+      const content: Record<string, unknown>[] = [{type:'text', text:cleanText}]
+      for (const file of params.files ?? []) {
+        const filename = file.name.replace(/[^\p{L}\p{N}_.-]/gu,'_').slice(-100) || 'upload'
+        const uploaded = await c.uploadFile({filename, bytes:Buffer.from(file.data, 'base64'), mimeType:file.type || 'application/octet-stream'},reqSignal)
+        if (/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+          content.push({type:'image', source:{type:'file', file_id:uploaded.id}})
+        } else {
+          const mountPath = '/mnt/session/uploads/' + uploaded.id + '-' + filename
+          await c.addSessionFileResource(remoteSessionId, {fileId:uploaded.id, mountPath},reqSignal)
+          content.push({type:'text',text:'\n附件路径 ' + mountPath})
+        }
+      }
+      const posted = await c.sendEvents(remoteSessionId, [{
+        type: 'user.message',
+        content,
+      }], reqSignal)
+      this.deps.tracker.setStatus(remoteSessionId, 'running')
+      userEventId = posted.data.at(-1)?.id
+    } finally {
+      this.submitting.delete(remoteSessionId)
+    }
 
     const controller = new AbortController()
     const runState: ActiveWorkspaceRun = {
@@ -477,13 +527,19 @@ export class BotWorkspaceRunner {
       done: false,
     }
     this.activeRuns.set(remoteSessionId, runState)
+    const timer = params.timeoutMs ? setTimeout(() => {
+      if (this.activeRuns.get(remoteSessionId) === runState && !runState.done) {
+        void this.interrupt(remoteSessionId).catch(() => this.deps.tracker.recordThreadActivity(remoteSessionId, 'timeout_'+runState.startedAt, '自动停止失败，请手动检查任务'))
+      }
+    }, params.timeoutMs) : undefined
+    timer?.unref()
 
     // Launch non-blocking background SSE follower so the Bot keeps working autonomously!
     void this.followInBackground(c, runState, userEventId).catch((err: unknown) => {
       runState.error = err instanceof Error ? err.message : String(err)
       runState.done = true
       this.deps.tracker.setStatus(remoteSessionId, 'idle')
-    })
+    }).finally(() => clearTimeout(timer))
 
     return {
       bot,
@@ -495,16 +551,15 @@ export class BotWorkspaceRunner {
   /** Cancel an in-flight turn on a Bot's standalone Cloud Computer. */
   async interrupt(remoteSessionId: string, signal?: AbortSignal): Promise<void> {
     const c = await this.deps.client()
+    if (typeof c === 'string') throw new Error(c)
     const active = this.activeRuns.get(remoteSessionId)
-    if (active) {
+    await c.cancelSession(remoteSessionId, signal ?? AbortSignal.timeout(10_000))
+    if (active && this.activeRuns.get(remoteSessionId) === active) {
       active.done = true
       active.controller.abort()
       this.activeRuns.delete(remoteSessionId)
     }
     this.deps.tracker.setStatus(remoteSessionId, 'idle')
-    if (typeof c !== 'string') {
-      await c.cancelSession(remoteSessionId, signal ?? AbortSignal.timeout(10_000)).catch(() => {})
-    }
   }
 
   /**
@@ -517,12 +572,23 @@ export class BotWorkspaceRunner {
     signal?: AbortSignal,
   ): Promise<BotWorkspaceMessage[]> {
     if (!remoteSessionId) return []
-    const eventsRes = await client.listSessionEvents(remoteSessionId, signal).catch(() => ({ data: [] as SessionEvent[] }))
-    const projected = projectSessionEventsToMessages(eventsRes.data, remoteSessionId, this.deps.tracker)
-    const active = this.activeRuns.get(remoteSessionId)
-    if (!active || active.done) {
-      return projected
+    const prior = this.history.get(remoteSessionId)
+    const { data } = await client.listSessionEvents(remoteSessionId, signal, prior?.events.at(-1)?.id)
+    const current = this.history.get(remoteSessionId)
+    // Reuse a complete projection when a poll returns no changes. Never cache live overlays.
+    let snapshot = current ?? prior
+    if (!snapshot || data.length) {
+      const events = [...new Map([...(snapshot?.events ?? []), ...data].map(e => [e.id, e])).values()]
+      snapshot = { events, messages: projectSessionEventsToMessages(events, remoteSessionId, this.deps.tracker) }
     }
+    if (!signal?.aborted) {
+      this.history.delete(remoteSessionId)
+      if (snapshot.events.length <= 5000) this.history.set(remoteSessionId, snapshot)
+      if (this.history.size > 12) this.history.delete(this.history.keys().next().value!)
+    }
+    const active = this.activeRuns.get(remoteSessionId)
+    if (!active || active.done) return snapshot.messages
+    const projected = [...snapshot.messages]
 
     // Ensure the user message of the active turn is visible immediately even if listSessionEvents lags slightly
     const hasUserMsg = active.userMessageId
@@ -704,7 +770,7 @@ export class BotWorkspaceRunner {
           runState.steps.push({
             id: event.id,
             kind: 'artifact',
-            title: art.isImage ? `📸 实时画面已更新: ${filename}` : `📦 交付产物: ${filename}`,
+            title: art.isImage ? `已收到图片 · ${filename}` : `📦 交付产物: ${filename}`,
             detail: fileId,
             status: 'done',
           })
@@ -839,10 +905,12 @@ export class BotWorkspaceRunner {
         createdAt: new Date().toISOString(),
       })
 
-      const onAbort = () => this.deps.tracker.cancelPendingApproval(eventId)
+      const onAbort = () => this.deps.tracker.resolvePendingApproval(eventId,{ decision:'deny' })
       signal.addEventListener('abort', onAbort, { once: true })
       try {
+        if(signal.aborted)onAbort()
         decision = await waitPromise
+        signal.throwIfAborted()
       } finally {
         signal.removeEventListener('abort', onAbort)
       }

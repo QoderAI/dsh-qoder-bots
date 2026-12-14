@@ -22,6 +22,7 @@ import {
   BOT_META_MEMORY_STORE_ID,
   BOT_META_PREV_MEMORY_STORE_ID,
 } from './bot-constants.ts'
+import {createHash} from 'node:crypto'
 import { matchByIdOrName, toBotProfile, type BotManager, type BotProfile } from './bot-manager.ts'
 import {
   delay,
@@ -31,7 +32,31 @@ import {
   type UpdateDeploymentRequest,
 } from './client.ts'
 
+async function snapshot(client: QoderCloudClient, store: string, signal: AbortSignal) {
+  const entries = new Map<string,string>()
+  for (const item of (await client.listMemories(store,signal)).data) {
+    const text = item.content ?? (await client.getMemory(store,item.id,signal)).content
+    if (text === undefined) throw new Error('记忆内容不可用，已停止整理')
+    entries.set(item.path,text)
+  }
+  return entries
+}
+
+export async function compareDream(client: QoderCloudClient, store: string, dream: DreamView, signal: AbortSignal) {
+  if (dream.status !== 'completed') throw new Error('整理状态 · '+dream.status)
+  const dest = dream.outputs.find(o => o.type === 'memory_store')?.memory_store_id
+  if (!dest || dest===store) throw new Error('没有待应用的整理结果')
+  if (!dream.inputs.some(i=>i.memory_store_id===store)) throw new Error('记忆库已切换，请重新整理')
+  const [source, target] = await Promise.all([snapshot(client,store,signal), snapshot(client,dest,signal)])
+  const paths = [...new Set([...source.keys(), ...target.keys()])].sort()
+  const changes = paths.filter(path=>source.get(path)!==target.get(path)).map(path=>({path,
+    before:source.get(path) ?? '', after:target.get(path) ?? '', removed:!target.has(path), added:!source.has(path)}))
+  const revision = createHash('sha256').update(JSON.stringify([store,dest,changes])).digest('hex')
+  return {source,target,changes,revision}
+}
+
 export interface StartDreamOptions {
+  readonly previewOnly?: boolean
   readonly botIdOrName?: string | undefined
   readonly instructions?: string | undefined
   readonly model?: string | undefined
@@ -128,7 +153,7 @@ export class DreamManager {
       dream = await client.getDream(dream.id, signal)
     }
 
-    if (dream.status === 'completed') {
+    if (dream.status === 'completed' && !options.previewOnly) {
       return this.applyCompletedDream(client, bot.id, dream.id, signal)
     }
 
@@ -151,6 +176,7 @@ export class DreamManager {
     botIdOrName: string | undefined,
     dreamId: string | undefined,
     signal: AbortSignal,
+    selection?: {paths: string[]; revision: string},
   ): Promise<DreamConsolidationOutcome> {
     const bot = await this.targetBot(client, botIdOrName, signal)
     const agent = await client.getAgent(bot.id, signal)
@@ -177,8 +203,27 @@ export class DreamManager {
     }
 
     const currentStoreId = agent.metadata?.[BOT_META_MEMORY_STORE_ID]
-    const newStoreId = output.memory_store_id
-    const filesTouched = output.files_touched ?? []
+    let newStoreId = output.memory_store_id
+    let filesTouched = output.files_touched ?? []
+    if (selection) {
+      if (!currentStoreId || bot.lastDreamId !== dream.id) throw new Error('请重新预览最新整理结果')
+      const {source,target,changes,revision} = await compareDream(client,currentStoreId,dream,signal)
+      const paths = new Set(selection.paths)
+      if (revision!==selection.revision || !paths.size || changes.filter(c=>paths.has(c.path)).length!==paths.size) {
+        throw new Error('内容已变化或未选择文件，请重新预览')
+      }
+      filesTouched = [...paths]
+      if (paths.size < changes.length) {
+        // Preserve both original snapshots. Switch only after every selected entry is copied.
+        for (const path of paths) {
+          if (target.has(path)) source.set(path,target.get(path)!)
+          else source.delete(path)
+        }
+        const merged = await client.createMemoryStore({name:bot.name.slice(0,42)+'-reviewed',metadata:{dream: dream.id}},signal)
+        for (const [path,content] of source) await client.createMemory(merged.id,{path,content},signal)
+        newStoreId = merged.id
+      }
+    }
 
     if (currentStoreId === newStoreId) {
       return {
