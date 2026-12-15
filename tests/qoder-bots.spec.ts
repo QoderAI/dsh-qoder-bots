@@ -1484,3 +1484,156 @@ describe('Persistent Cloud Computer, Live Browser Frame, Needs Approval Gate & A
     expect(registeredSlots).toEqual(['main', 'sidebar.panellist'])
   })
 })
+
+describe('Dual-channel SSE + REST event reconciliation (fast-idle hang prevention)', () => {
+  it('converges ask_qoder_bot and subagent_qoder_bots via REST listSessionEvents when SSE hangs silent on a fast PONG turn', async () => {
+    const mock = await startMockQoder({
+      environments: [{ id: 'env_1', name: 'default', config: { type: 'cloud' } }],
+      stream: async (s: StreamContext) => {
+        // Simulate exact production symptom: cloud finishes turn in background and persists
+        // PONG + session.status_idle(end_turn), while the SSE connection only emits heartbeats
+        // and never flushes the event frames (or stays open indefinitely).
+        s.heartbeat()
+        s.persistOnly({ type: 'session.status_running' })
+        s.persistOnly({ type: 'agent.message', content: [{ type: 'text', text: 'PONG' }] })
+        s.persistOnly({ type: 'session.status_idle', stop_reason: { type: 'end_turn' } })
+        await new Promise(() => {})
+      },
+    })
+    cleanups.push(mock.close)
+
+    const ctx = new Context()
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FixtureWorkingDirectory)
+    await ctx.plugin(SystemPromptRuntime)
+    await ctx.plugin(SubagentRuntime)
+    await ctx.plugin(ToolRuntime)
+    const fiber = await ctx.plugin(plugin, {
+      baseURL: mock.baseURL,
+      token: 'pt-test',
+      repository: 'none',
+      streamReconcileIntervalMs: 50,
+    })
+    cleanups.push(() => fiber.dispose())
+
+    // 1. `ask_qoder_bot` tool call settles promptly with PONG without cancelling the completed session
+    const toolRes = await ctx.tools.execute({
+      name: plugin.ASK_BOT_TOOL_NAME,
+      arguments: {
+        bot: 'dsh-bot-coder',
+        task: '只回复 PONG。不要调用任何工具，不要读写文件，不要创建定时任务。',
+      },
+      signal: AbortSignal.timeout(5_000),
+    })
+    expect(toolRes.isError).toBe(false)
+    const toolText = (toolRes.content[0] as { text: string }).text
+    expect(toolText).toContain('PONG')
+    expect(toolText).toContain('stop_reason end_turn')
+
+    // 2. `subagent_qoder_bots` provider (`startQoderBotRun`) also converges cleanly on the same path
+    const provider = ctx.subagents.getProvider('qoder-bots') as SubagentProvider
+    const subRun = await provider.start!({
+      cwd: plain,
+      prompt: [{ type: 'text', text: '只回复 PONG。' }],
+      parent: {} as Agent,
+      signal: AbortSignal.timeout(5_000),
+    })
+    const subRes = await subRun.result
+    await subRun.dispose()
+    expect(subRes.stopReason).toBe('completed')
+    expect((subRes.output[0] as { text: string }).text).toContain('PONG')
+
+    // Neither completed session should have been sent a spurious cancel request during teardown
+    const cancelRequests = mock.requests.filter(r => r.method === 'POST' && r.path.endsWith('/cancel'))
+    expect(cancelRequests).toHaveLength(0)
+
+    // Verify SSE requests explicitly disabled proxy compression & transform buffering
+    const streamReq = mock.requests.find(r => r.method === 'GET' && r.path.includes('/events/stream'))
+    expect(streamReq).toBeDefined()
+    expect(streamReq!.headers['cache-control']).toBe('no-cache, no-transform')
+    expect(streamReq!.headers['accept-encoding']).toBe('identity')
+  })
+
+  it('deduplicates mixed SSE + REST events across requires_action pauses and premature SSE EOF in QoderBotAdapter', async () => {
+    let conn = 0
+    const mock = await startMockQoder({
+      environments: [{ id: 'env_1', name: 'default', config: { type: 'cloud' } }],
+      stream: async (s: StreamContext) => {
+        conn += 1
+        if (conn === 1) {
+          // Deliver tool pause over SSE, then once confirmation arrives, persist completion in REST
+          // and close SSE with clean EOF (no final SSE frames delivered).
+          const toolId = s.emit({
+            type: 'agent.tool_use',
+            name: 'bash',
+            input: { command: 'echo PONG' },
+          })
+          s.emit({
+            type: 'session.status_idle',
+            stop_reason: { type: 'requires_action', event_ids: [toolId] },
+          })
+          await s.waitFor('user.tool_confirmation')
+          // Emit partial message on SSE AND persist final status_idle only in REST before premature EOF!
+          s.emit({
+            type: 'agent.message',
+            content: [{ type: 'text', text: 'DEDUPED_PONG' }],
+          })
+          s.persistOnly({
+            type: 'session.status_idle',
+            stop_reason: { type: 'end_turn' },
+          })
+          s.closeCleanly()
+        } else {
+          await new Promise(() => {})
+        }
+      },
+    })
+    cleanups.push(mock.close)
+
+    const client = new QoderCloudClient({
+      baseURL: mock.baseURL,
+      token: 'pt-test',
+      streamReconcileIntervalMs: 50,
+    })
+    const manager = new BotManager({
+      configured: () => ({}),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      defaultModel: 'ultimate',
+      autoMemory: false,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const adapter = new QoderBotAdapter({
+      client: async () => client,
+      manager,
+      attachments: () => undefined,
+      turnContext: () => ({ cwd: plain, asker: undefined }),
+      repository: 'none',
+      gitToken: async () => undefined,
+      gitTokenEnv: 'QODER_GIT_TOKEN',
+      gitUsername: undefined,
+      branchPrefix: 'qoder-bots/',
+      toolConfirmation: 'allow',
+      environmentVariables: {},
+    })
+
+    const chunks = await collectChunks(adapter.stream({
+      provider: BOT_PROVIDER,
+      model: BOT_ACTIVE_MODEL,
+      messages: [{
+        id: 'u1',
+        role: 'user',
+        source: { kind: 'user' },
+        content: [{ type: 'text', text: 'Run echo PONG' }],
+      } as unknown as RequestMessage],
+      sessionId: 'dsh_dedupe_1' as GenerateOptions['sessionId'],
+      signal: AbortSignal.timeout(5_000),
+    }))
+
+    const texts = blockTexts(chunks, 'text')
+    // Must appear exactly once (no duplicate emission when REST reconciles after SSE delivered DEDUPED_PONG)
+    expect(texts.filter(t => t.includes('DEDUPED_PONG'))).toHaveLength(1)
+    expect(chunks.some(c => c.type === 'finish')).toBe(true)
+  })
+})
