@@ -11,8 +11,15 @@ export function taskStatus(view) {
   return remote || local
 }
 
-export function connectionLabel(dash, bot, view, error, sending) {
-  if (error) return /401|token_invalid|invalid pt-token/i.test(error) ? '凭证失效' : '同步失败'
+const AUTH_ERROR_RE = /\b(?:401|403)\b|unauthorized|authentication_error|token_invalid|token is not active|invalid pt-token|bad token/i
+
+export function isAuthError(error) {
+  return typeof error === 'string' && AUTH_ERROR_RE.test(error)
+}
+
+export function connectionLabel(dash, bot, view, error, sending, online = true) {
+  if (!online) return '网络已断开'
+  if (error) return isAuthError(error) ? '凭证失效' : '同步失败'
   if (!dash) return '连接中'
   if (!dash.configured || view?.configured === false) return '未配置凭证'
   if (!bot) return '未选择 Bot'
@@ -30,6 +37,12 @@ export function connectionLabel(dash, bot, view, error, sending) {
   if (!view.remoteSession) return view.environment ? '尚未启动' : '未绑定'
   if (view.warnings?.length) return '信息不完整'
   return view.remoteSession.status === 'idle' ? '空闲' : '状态未知'
+}
+
+export function connectionTone(dash, view, status, error, online = true) {
+  if (!online || error) return 'failed'
+  if (!dash || !dash.configured || view?.configured === false) return 'offline'
+  return status || 'idle'
 }
 
 // The open session has a fresher snapshot than the global dashboard.

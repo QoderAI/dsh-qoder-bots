@@ -67,6 +67,7 @@ export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox 
     const url = workspace?.takeoverUrl
     const matches = (...values) => values.some((v) => v?.toLowerCase().includes(query.toLowerCase().trim()))
     const filtered = events.filter((e) => matches(e.title, e.detail)),
+      filteredThreads = threads.filter((t) => matches(t.agent?.name, t.id, t.task, t.result)),
       artifacts = files.filter((a) => matches(a.filename))
     return (
       <aside
@@ -129,9 +130,18 @@ export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox 
             </button>
           ))}
         </div>
-        {((tab === 'events' && events.length > 10) || (tab === 'artifacts' && files.length > 5) || query) && (
+        {((tab === 'events' && events.length > 10) ||
+          (tab === 'workers' && threads.length > 3) ||
+          (tab === 'artifacts' && files.length > 5) ||
+          query) && (
           <SearchBox
-            label={tab === 'events' ? '查找事件或工具参数' : '查找产物'}
+            label={
+              tab === 'events'
+                ? '查找事件或工具参数'
+                : tab === 'workers'
+                  ? '查找协作成员、任务或结果'
+                  : '查找产物'
+            }
             value={query}
             onChange={search}
           />
@@ -144,20 +154,60 @@ export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox 
           ))}
         {tab === 'workers' &&
           (threads.length ? (
-            threads.map((t) => (
-              <div key={t.id} className="qb-between">
-                <span>
-                  {t.agent?.name || '子线程'}
-                  <small> · {t.id.slice(-6)}</small>
-                </span>
-                <span className="qb-dot" data-state={t.status}>
-                  {statusText[t.status] || t.status || '状态未知'}
-                </span>
+            query && !filteredThreads.length ? (
+              <small>没有匹配的成员记录</small>
+            ) : (
+              <div className="qb-workers">
+                {filteredThreads.map((t) => {
+                  const preview = (t.result || t.task || '').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim()
+                  return (
+                    <details
+                      key={t.id}
+                      className="qb-worker"
+                      data-testid={'qoder-worker-card-' + t.id}
+                      open={threads.length <= 3 || t.status === 'running' || undefined}
+                    >
+                      <summary>
+                        <span className="qb-worker-head">
+                          <strong>{t.agent?.name || '协作成员'}</strong>
+                          <small>· {t.id.slice(-6)}</small>
+                          <span className="qb-dot" data-state={t.status}>
+                            {statusText[t.status] || t.status || '状态未知'}
+                          </span>
+                        </span>
+                        {preview && (
+                          <small className="qb-worker-preview">
+                            {t.result ? '结果 · ' : '任务 · '}
+                            {preview.length > 120 ? preview.slice(0, 117) + '…' : preview}
+                          </small>
+                        )}
+                      </summary>
+                      <div className="qb-worker-body">
+                        <div className="qb-worker-section">
+                          <small>分派任务</small>
+                          <p>{t.task || '尚未记录分派指令'}</p>
+                        </div>
+                        <div className="qb-worker-section">
+                          <small>执行结果</small>
+                          {t.result ? (
+                            <RichText text={t.result} />
+                          ) : (
+                            <p className="qb-muted">
+                              {t.status === 'running'
+                                ? '成员正在并行执行中，完成后将自动在此汇总结果…'
+                                : '暂无汇报内容'}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </details>
+                  )
+                })}
               </div>
-            ))
+            )
           ) : (
-            <Blank icon="Users" title="暂无子线程">
-              Bot 分派的子任务会显示在这里。
+            <Blank icon="Users" title="暂无协作子线程">
+              当协作组或 Bot 拆解目标并并行分派给组内成员时，各成员的具体任务与执行结果会显示在这里。
             </Blank>
           ))}
         {tab === 'artifacts' && (

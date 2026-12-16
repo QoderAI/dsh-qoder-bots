@@ -20,7 +20,7 @@
 import { API_BASE_PATH } from './bot-constants.ts'
 import { toBotProfile, type BotManager, type BotProfile } from './bot-manager.ts'
 import type { CustomToolHandler } from './bot-mode.ts'
-import { delay, type QoderCloudClient, type SessionEvent } from './client.ts'
+import { delay, type QoderCloudClient, type SessionEvent, type SessionThreadView } from './client.ts'
 import { CaptureSequence, isImageFilename, type ApprovalDecision, type DeliveredArtifactItem, type LiveSessionTracker } from './live-tracker.ts'
 
 export interface BotWorkspaceStep {
@@ -51,6 +51,14 @@ export interface BotWorkspaceMessage {
   readonly streaming?: boolean | undefined
   readonly error?: string | undefined
   readonly timestamp?: string | undefined
+}
+
+export interface EnrichedSessionThreadView extends SessionThreadView {
+  readonly task: string | null
+  readonly tasks: readonly string[]
+  readonly result: string | null
+  readonly results: readonly string[]
+  readonly stopReason?: string | null | undefined
 }
 
 export interface BotWorkspaceRunnerDeps {
@@ -387,6 +395,147 @@ export function projectSessionEventsToMessages(
   return messages
 }
 
+/**
+ * Correlate `listSessionThreads` rows with `session.thread_created`,
+ * `agent.thread_message_sent` (delegated task), `agent.thread_message_received`
+ * (reported execution result), and `session.thread_status_idle` events.
+ */
+export function enrichThreadsFromEvents(
+  threads: readonly SessionThreadView[],
+  events: readonly SessionEvent[],
+): EnrichedSessionThreadView[] {
+  interface ThreadAcc {
+    id: string
+    sessionId: string
+    agentName?: string | undefined
+    status?: string | undefined
+    createdAt?: string | undefined
+    stopReason?: string | undefined
+    tasks: string[]
+    results: string[]
+    latestResult: string | null
+  }
+
+  const byId = new Map<string, ThreadAcc>()
+  for (const t of threads) {
+    byId.set(t.id, {
+      id: t.id,
+      sessionId: t.session_id,
+      agentName: t.agent?.name,
+      status: t.status,
+      createdAt: t.created_at,
+      tasks: [],
+      results: [],
+      latestResult: null,
+    })
+  }
+
+  const ensure = (id: string, sessionId = ''): ThreadAcc => {
+    let hit = byId.get(id)
+    if (!hit) {
+      hit = { id, sessionId, tasks: [], results: [], latestResult: null }
+      byId.set(id, hit)
+    }
+    return hit
+  }
+
+  const findIdByName = (name: unknown): string | undefined => {
+    if (typeof name !== 'string' || name.trim().length === 0) return undefined
+    let matched: string | undefined
+    for (const acc of byId.values()) {
+      if (acc.agentName === name) matched = acc.id
+    }
+    return matched
+  }
+
+  for (const ev of events) {
+    const ts = typeof ev.processed_at === 'string'
+      ? ev.processed_at
+      : (typeof ev.created_at === 'string' ? ev.created_at : undefined)
+    switch (ev.type) {
+      case 'session.thread_created': {
+        const tid = typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined
+        if (tid) {
+          const acc = ensure(tid)
+          if (typeof ev.agent_name === 'string' && !acc.agentName) acc.agentName = ev.agent_name
+          if (!acc.status) acc.status = 'running'
+          if (!acc.createdAt && ts) acc.createdAt = ts
+        }
+        break
+      }
+      case 'agent.thread_message_sent': {
+        const tid = (typeof ev.to_session_thread_id === 'string' ? ev.to_session_thread_id : undefined)
+          ?? (typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined)
+          ?? findIdByName(ev.to_agent_name)
+        const text = extractText(ev.content).trim()
+        if (tid && text.length > 0) {
+          const acc = ensure(tid)
+          if (typeof ev.to_agent_name === 'string' && !acc.agentName) acc.agentName = ev.to_agent_name
+          acc.tasks.push(text)
+          acc.latestResult = null
+          if (acc.status !== 'terminated') acc.status = 'running'
+        }
+        break
+      }
+      case 'agent.thread_message_received': {
+        const tid = (typeof ev.from_session_thread_id === 'string' ? ev.from_session_thread_id : undefined)
+          ?? (typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined)
+          ?? findIdByName(ev.from_agent_name)
+        const text = extractText(ev.content).trim()
+        if (tid && text.length > 0) {
+          const acc = ensure(tid)
+          if (typeof ev.from_agent_name === 'string' && !acc.agentName) acc.agentName = ev.from_agent_name
+          acc.results.push(text)
+          acc.latestResult = text
+        }
+        break
+      }
+      case 'session.thread_status_idle': {
+        const tid = typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined
+        if (tid) {
+          const acc = ensure(tid)
+          if (typeof ev.agent_name === 'string' && !acc.agentName) acc.agentName = ev.agent_name
+          acc.status = 'idle'
+          acc.stopReason = ev.stop_reason?.type ?? 'end_turn'
+        }
+        break
+      }
+      case 'session.thread_status_terminated': {
+        const tid = typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined
+        if (tid) ensure(tid).status = 'terminated'
+        break
+      }
+      default:
+        break
+    }
+  }
+
+  const threadById = new Map(threads.map(t => [t.id, t]))
+  const out: EnrichedSessionThreadView[] = []
+  for (const acc of byId.values()) {
+    const raw = threadById.get(acc.id)
+    if (raw?.parent_thread_id === null && acc.tasks.length === 0 && acc.results.length === 0) {
+      continue
+    }
+    const agent = raw?.agent ?? (acc.agentName ? { name: acc.agentName } : undefined)
+    const createdAt = raw?.created_at ?? acc.createdAt
+    out.push({
+      id: acc.id,
+      session_id: raw?.session_id ?? acc.sessionId,
+      ...raw?.parent_thread_id !== undefined ? { parent_thread_id: raw.parent_thread_id } : {},
+      status: raw?.status ?? acc.status ?? 'idle',
+      ...agent !== undefined ? { agent } : {},
+      ...createdAt !== undefined ? { created_at: createdAt } : {},
+      task: acc.tasks.at(-1) ?? null,
+      tasks: acc.tasks,
+      result: acc.latestResult,
+      results: acc.results,
+      stopReason: acc.stopReason ?? null,
+    })
+  }
+  return out
+}
+
 interface PendingToolRecord {
   readonly type: string
   readonly name: string
@@ -578,12 +727,17 @@ export class BotWorkspaceRunner {
     // Reuse a complete projection when a poll returns no changes. Never cache live overlays.
     let snapshot = current ?? prior
     if (!snapshot || data.length) {
-      const events = [...new Map([...(snapshot?.events ?? []), ...data].map(e => [e.id, e])).values()]
+      let events = [...new Map([...(snapshot?.events ?? []), ...data].map(e => [e.id, e])).values()]
+      if (events.length > 5000) {
+        const start = events.length - 5000
+        const turnIdx = events.findIndex((e, idx) => idx >= start && e.type === 'user.message')
+        events = events.slice(turnIdx >= 0 ? turnIdx : start)
+      }
       snapshot = { events, messages: projectSessionEventsToMessages(events, remoteSessionId, this.deps.tracker) }
     }
     if (!signal?.aborted) {
       this.history.delete(remoteSessionId)
-      if (snapshot.events.length <= 5000) this.history.set(remoteSessionId, snapshot)
+      this.history.set(remoteSessionId, snapshot)
       if (this.history.size > 12) this.history.delete(this.history.keys().next().value!)
     }
     const active = this.activeRuns.get(remoteSessionId)
@@ -629,6 +783,27 @@ export class BotWorkspaceRunner {
       })
     }
     return projected
+  }
+
+  async enrichThreads(
+    client: QoderCloudClient,
+    remoteSessionId: string | undefined,
+    threads: readonly SessionThreadView[],
+    signal?: AbortSignal,
+    refreshEvents = false,
+  ): Promise<EnrichedSessionThreadView[]> {
+    if (!remoteSessionId) return enrichThreadsFromEvents(threads, [])
+    const prior = this.history.get(remoteSessionId)
+    let events = prior?.events
+    if (threads.length > 0 && (!events || refreshEvents)) {
+      const fetched = await client
+        .listSessionEvents(remoteSessionId, signal, prior?.events.at(-1)?.id)
+        .catch(() => ({ data: [] as SessionEvent[] }))
+      events = fetched.data.length > 0
+        ? [...new Map([...(prior?.events ?? []), ...fetched.data].map(e => [e.id, e])).values()]
+        : (prior?.events ?? [])
+    }
+    return enrichThreadsFromEvents(threads, events ?? [])
   }
 
   private async followInBackground(

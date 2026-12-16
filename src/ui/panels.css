@@ -140,7 +140,7 @@
   font-size: 14px;
   line-height: 1.8;
   padding: 16px;
-  min-height: 260px;
+  min-height: 300px;
   flex: 1;
 }
 .qb-page {
@@ -149,10 +149,15 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 26px 30px 40px;
+  padding: 22px 26px 36px;
   gap: 18px;
   min-height: min-content;
   min-width: 0;
+}
+@container workspace (max-width: 720px) {
+  .qb-page {
+    padding: 16px 16px 28px;
+  }
 }
 .qb-page-heading {
   display: flex;

@@ -1,7 +1,7 @@
 import * as icons from './icons.js'
 import { groupEnvironments } from './status.js'
 import { apiAction } from './api.js'
-import { confirmAction } from './confirm.js'
+import { confirmAction, trapDialogTab } from './confirm.js'
 
 const templates = {
   'web-operator': ['网页操作', 'Globe'],
@@ -48,7 +48,7 @@ export function controls(React) {
       </button>
     )
   }
-  function Dialog({ title, children, onClose, busy = false, className = '', Portal, ...props }) {
+  function Dialog({ title, children, onClose, busy = false, className = '', Portal, onKeyDown, ...props }) {
     const ref = React.useRef(null),
       heading = React.useId()
     React.useLayoutEffect(() => {
@@ -57,12 +57,17 @@ export function controls(React) {
       el.querySelector('[data-initial]')?.focus()
       return () => el.close()
     }, [])
+    const trapTab = (e) => {
+      onKeyDown?.(e)
+      trapDialogTab(ref.current, e)
+    }
     const dialog = (
       <dialog
         ref={ref}
         data-window-drag-exclude=""
         aria-labelledby={heading}
         className={'qb-modal ' + className}
+        onKeyDown={trapTab}
         onCancel={(e) => {
           e.preventDefault()
           if (!busy) onClose()
@@ -212,5 +217,120 @@ export function controls(React) {
       </Dialog>
     )
   }
-  return { Icon, Action, Dialog, Notice, Blank, SearchBox, Environment }
+  function AuthDialog({ Portal, baseURL, refresh, notify, onClose }) {
+    const INTL = 'https://api.qoder.com/api/v1/cloud'
+    const CN = 'https://api.qoder.com.cn/api/v1/cloud'
+    const initialURL = baseURL || INTL
+    const initialPreset = initialURL === CN ? CN : initialURL === INTL ? INTL : 'custom'
+    const [preset, setPreset] = React.useState(initialPreset)
+    const [customURL, setCustomURL] = React.useState(initialPreset === 'custom' ? initialURL : '')
+    const [token, setToken] = React.useState('')
+    const [busy, setBusy] = React.useState(false)
+    const [error, setError] = React.useState('')
+
+    const submit = async (e) => {
+      e.preventDefault()
+      const cleanToken = token.trim()
+      const targetURL = preset === 'custom' ? customURL.trim() : preset
+      if (!cleanToken || busy) return
+      setBusy(true)
+      setError('')
+      try {
+        const res = await apiAction('configureAuth', {
+          token: cleanToken,
+          baseURL: targetURL || undefined,
+          autoDetectRegion: preset !== 'custom',
+        })
+        await refresh()
+        onClose()
+        const station = res.baseURL?.includes('qoder.com.cn') ? '中国站' : '国际站'
+        notify('ok', `已连接 Qoder Cloud（${station}）${res.persisted ? '，凭证已安全保存' : ''}`)
+      } catch (err) {
+        setError(err.message)
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    return (
+      <Dialog
+        Portal={Portal}
+        title="配置 Qoder Cloud 访问凭证"
+        data-testid="qoder-auth-modal"
+        onClose={onClose}
+        busy={busy}
+      >
+        <form onSubmit={submit}>
+          <div className="qb-modal-body">
+            <fieldset disabled={busy}>
+              <p className="qb-help">
+                在 Qoder 控制台创建 Personal Access Token（以 <code>pt-</code> 开头）后粘贴即可直连，无需手动修改配置文件或重启服务。
+              </p>
+              <label className="qb-field">
+                服务站点
+                <select
+                  aria-label="服务站点"
+                  value={preset}
+                  onChange={(e) => {
+                    setError('')
+                    setPreset(e.target.value)
+                  }}
+                >
+                  <option value={INTL}>国际站 · qoder.com（自动识别中国站）</option>
+                  <option value={CN}>中国站 · qoder.com.cn（自动识别国际站）</option>
+                  <option value="custom">自定义网关地址</option>
+                </select>
+              </label>
+              {preset === 'custom' && (
+                <label className="qb-field">
+                  自定义网关 URL
+                  <input
+                    type="url"
+                    required
+                    value={customURL}
+                    onChange={(e) => {
+                      setError('')
+                      setCustomURL(e.target.value)
+                    }}
+                    placeholder="https://api.qoder.com/api/v1/cloud"
+                  />
+                </label>
+              )}
+              <label className="qb-field">
+                Personal Access Token
+                <input
+                  data-initial=""
+                  data-testid="qoder-auth-pat-input"
+                  type="password"
+                  autoComplete="off"
+                  required
+                  value={token}
+                  onChange={(e) => {
+                    setError('')
+                    setToken(e.target.value)
+                  }}
+                  placeholder="粘贴 pt-... 访问令牌"
+                />
+              </label>
+            </fieldset>
+          </div>
+          {error && <Notice error data-testid="qoder-auth-error">{error}</Notice>}
+          <footer>
+            <button type="button" disabled={busy} onClick={onClose}>
+              取消
+            </button>
+            <button
+              type="submit"
+              className="qb-primary"
+              data-testid="qoder-submit-auth"
+              disabled={busy || !token.trim() || (preset === 'custom' && !customURL.trim())}
+            >
+              {busy ? '正在验证…' : '验证并连接'}
+            </button>
+          </footer>
+        </form>
+      </Dialog>
+    )
+  }
+  return { Icon, Action, Dialog, Notice, Blank, SearchBox, Environment, AuthDialog }
 }

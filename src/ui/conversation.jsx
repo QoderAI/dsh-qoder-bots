@@ -8,13 +8,27 @@ const titles = {
   Read: '读取文件',
   Write: '写入文件',
   Edit: '编辑文件',
+  Glob: '查找文件',
+  Grep: '检索内容',
+  WebFetch: '访问网页',
+  WebSearch: '搜索网页',
+  TodoWrite: '更新清单',
   DeliverArtifacts: '交付文件',
+  create_agent: '唤醒协作成员',
+  send_message: '发送协作消息',
+  wait_agent: '等待成员回复',
+  close_agent: '结束成员任务',
 }
 function stepTitle(step) {
   const name = step.title?.split('/').at(-1)
   if (Object.hasOwn(titles, name)) return titles[name]
-  // Older cloud events include a status glyph before these labels.
-  return step.title?.replace(/^[^ ]+ Worker (?=子线程)/, '').replace(/^[^ ]+ 交付产物: /, '已交付 · ')
+  // Normalize cloud & sub-thread labels into plain Chinese without technical jargon.
+  return step.title
+    ?.replace(/^[^ ]+\s*派生 Worker 子智能体:\s*/, '派发成员 · ')
+    .replace(/^[^ ]+\s*委派(?:子)?任务\s*→\s*/, '分派任务 → ')
+    .replace(/^[^ ]+\s*收到 Worker 汇报\s*←\s*/, '收到汇报 ← ')
+    .replace(/^[^ ]+ Worker (?=子线程)/, '')
+    .replace(/^[^ ]+ 交付产物: /, '已交付 · ')
 }
 
 export function conversationComponents(React) {

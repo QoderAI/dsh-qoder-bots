@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import { decorateTable, enlargeTable } from './output.jsx'
+import { trapDialogTab } from './confirm.js'
 
 import { fileKind, previewText } from './file-types.js'
 const maxBytes = 1024 * 1024
@@ -91,12 +92,31 @@ export function makePreview(React, fileUrl, RichText) {
           if (!controller.signal.aborted) fail('large')
           return
         }
-        const data = await res.blob()
-        if (data.size > maxBytes) {
-          if (!controller.signal.aborted) fail('large')
-          return
+        let content
+        if (res.body?.getReader) {
+          const reader = res.body.getReader()
+          const chunks = []
+          let bytes = 0
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            bytes += value.byteLength
+            if (bytes > maxBytes) {
+              await reader.cancel()
+              if (!controller.signal.aborted) fail('large')
+              return
+            }
+            chunks.push(value)
+          }
+          content = await new Blob(chunks).text()
+        } else {
+          const data = await res.blob()
+          if (data.size > maxBytes) {
+            if (!controller.signal.aborted) fail('large')
+            return
+          }
+          content = await data.text()
         }
-        const content = await data.text()
         if (!controller.signal.aborted) setText(content)
       })().catch(() => {
         if (!controller.signal.aborted) fail(true)
@@ -134,7 +154,12 @@ export function makePreview(React, fileUrl, RichText) {
               onError={() => fail(true)}
             />
           </button>
-          <dialog ref={dialog} data-window-drag-exclude="" aria-label="图片预览">
+          <dialog
+            ref={dialog}
+            data-window-drag-exclude=""
+            aria-label="图片预览"
+            onKeyDown={(e) => trapDialogTab(dialog.current, e)}
+          >
             <button type="button" autoFocus onClick={() => dialog.current.close()}>
               关闭
             </button>

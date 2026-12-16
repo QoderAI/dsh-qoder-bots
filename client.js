@@ -452,13 +452,13 @@
   });
 
   // src/ui/studio.css
-  var studio_default = "/* 48px toolbar above a 228px rail, fluid workspace and 8px outer gutter. */\n.qb,\n.qb-confirm {\n  --surface: var(--dsw-alias-bg-base, Canvas);\n  --ink: var(--dsw-alias-label-primary, CanvasText);\n  --accent: color-mix(in srgb, #4381ee 68%, var(--ink));\n  --solid: #285ac0;\n  --muted: color-mix(in srgb, var(--ink) 67%, var(--surface));\n  --line: color-mix(in srgb, var(--ink) 12%, var(--surface));\n  --rule: color-mix(in srgb, var(--ink) 8%, var(--surface));\n  --soft: color-mix(in srgb, var(--ink) 4%, var(--surface));\n  --frame: color-mix(in srgb, #7185ad 8%, var(--surface));\n  --tint: color-mix(in srgb, var(--solid) 8%, var(--surface));\n  --danger: color-mix(in srgb, #db3737 82%, var(--ink));\n  --green: color-mix(in srgb, #138568 85%, var(--ink));\n  --amber: color-mix(in srgb, #c56a04 75%, var(--ink));\n  color: var(--ink);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1.55;\n  text-align: start;\n  overflow-wrap: anywhere;\n  accent-color: var(--solid);\n  box-sizing: border-box;\n}\n.qb {\n  height: 100%;\n  width: 100%;\n  isolation: isolate;\n  container: studio / inline-size;\n  display: flex;\n  flex-direction: column;\n  background: var(--frame);\n  overflow: hidden;\n}\n.qb *,\n.qb *::before,\n.qb *::after,\n.qb-confirm * {\n  box-sizing: border-box;\n}\n.qb :where(h1, h2, h3, p, pre, ol, ul, fieldset) {\n  margin: 0;\n}\n.qb :where(h1, h2, h3, b, strong) {\n  font-weight: 600;\n  color: inherit;\n}\n.qb h2 {\n  font-size: 19px;\n  line-height: 1.4;\n  letter-spacing: -0.02em;\n}\n.qb h3 {\n  font-size: 14px;\n  line-height: 1.45;\n}\n.qb small,\n.qb .qb-muted {\n  color: var(--muted);\n  font-size: 12px;\n}\n.qb :is(pre, code, kbd) {\n  font-family: ui-monospace, monospace;\n}\n.qb svg {\n  flex: none;\n  display: inline-block;\n  vertical-align: middle;\n}\n.qb :where(button, select, input, textarea),\n.qb-confirm button,\n.qb .qb-attach {\n  font: inherit;\n  line-height: 1.45;\n  color: inherit;\n  font-size: 13px;\n  border-radius: 8px;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  padding: 7px 10px;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb input:not([type='checkbox'], [type='radio'], [type='file']),\n.qb select {\n  min-height: 35px;\n}\n.qb :is(input, textarea)::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.qb textarea {\n  resize: vertical;\n  line-height: 1.65;\n}\n.qb input[type='checkbox'],\n.qb input[type='radio'] {\n  width: 16px;\n  height: 16px;\n  flex: none;\n  margin: 0;\n  cursor: pointer;\n}\n.qb button,\n.qb-select,\n.qb-confirm button,\n.qb .qb-attach {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  font-weight: 500;\n  cursor: pointer;\n  min-height: 32px;\n  line-height: 1.4;\n  padding: 6px 10px;\n  white-space: normal;\n  text-align: center;\n}\n.qb button,\n.qb a,\n.qb-attach {\n  transition:\n    background-color 0.14s,\n    color 0.14s,\n    border-color 0.14s;\n}\n.qb button:disabled,\n.qb :is(input, textarea, select):disabled {\n  cursor: not-allowed;\n  opacity: 0.52;\n}\n.qb button:not(:disabled):hover,\n.qb .qb-attach:hover,\n.qb-confirm button:hover {\n  background: var(--soft);\n  border-color: color-mix(in srgb, var(--ink) 22%, var(--surface));\n}\n.qb :is(button, input, select, textarea, summary, a, div, section):focus-visible,\n.qb .qb-attach:focus-within,\n.qb-confirm button:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: -2px;\n}\n.qb .qb-primary,\n.qb .qb-primary:hover:not(:disabled) {\n  color: white;\n  background: var(--solid);\n  border-color: transparent;\n}\n.qb .qb-primary:hover:not(:disabled) {\n  background: #204ba4;\n}\n.qb .qb-danger {\n  color: var(--danger);\n}\n.qb .qb-quiet,\n.qb .qb-icon {\n  border-color: transparent;\n  background: transparent;\n}\n.qb .qb-icon {\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  flex: none;\n  color: var(--muted);\n}\n.qb :is(.qb-quiet, .qb-icon):not(:disabled):hover {\n  background: var(--rule);\n  color: var(--ink);\n  border-color: transparent;\n}\n.qb .qb-row,\n.qb .qb-between {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n.qb .qb-between {\n  justify-content: space-between;\n}\n.qb a {\n  color: var(--accent);\n  text-decoration: none;\n  cursor: pointer;\n}\n.qb a:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.qb summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.qb :is(.qb-search, .qb-quick) {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  border: 1px solid var(--line);\n  border-radius: 9px;\n  padding: 0 10px;\n  background: var(--surface);\n  color: var(--muted);\n  min-width: 0;\n  max-width: 100%;\n  font-size: 13px;\n}\n.qb .qb-search input[type='search'] {\n  min-width: 0;\n  width: 100%;\n  color: var(--ink);\n  background: transparent;\n  outline: none;\n  border: none;\n  padding: 6px 0;\n}\n.qb .qb-search:focus-within {\n  outline: 2px solid var(--accent);\n  outline-offset: -1px;\n}\n.qb .qb-notice {\n  margin: 8px 16px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: var(--tint);\n  border-radius: 9px;\n  padding: 8px 12px;\n  font-size: 13px;\n  max-height: 28vh;\n  overflow: auto;\n  flex: none;\n}\n.qb .qb-notice > span {\n  flex: 1;\n}\n.qb .qb-error {\n  color: var(--danger);\n  background: color-mix(in srgb, #e86955 9%, var(--surface));\n}\n.qb .qb-blank {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  text-align: center;\n  gap: 10px;\n  flex-direction: column;\n  margin: auto;\n  padding: 40px 20px;\n  max-width: 440px;\n}\n.qb .qb-blank > svg {\n  color: var(--muted);\n}\n.qb .qb-blank strong {\n  font-size: 16px;\n}\n.qb .qb-blank p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  flex: 0 0 48px;\n  padding: 0 12px;\n  padding-inline-start: calc(12px + var(--dsh-frame-leading-clearance, 0px));\n}\n.qb-brand {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 15px;\n  font-weight: 650;\n  letter-spacing: -0.025em;\n}\n.qb-brand svg {\n  color: var(--accent);\n}\n.qb h1.qb-active {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  max-width: 25%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  padding-left: 12px;\n  border-left: 1px solid var(--line);\n}\n.qb-state,\n.qb-dot {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 12px;\n  color: var(--muted);\n  white-space: nowrap;\n}\n.qb-state::before,\n.qb-dot::before {\n  content: '';\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  flex: none;\n}\n.qb [data-state='running'],\n.qb [data-state='active'],\n.qb [data-state='rescheduling'] {\n  color: var(--green);\n}\n.qb [data-state='needs_approval'] {\n  color: var(--amber);\n}\n.qb [data-state='failed'] {\n  color: var(--danger);\n}\n.qb .qb-quick {\n  width: clamp(180px, 26%, 360px);\n  margin-inline: auto;\n  justify-content: flex-start;\n  font-size: 12px;\n  flex: none;\n  font-weight: 400;\n}\n.qb kbd {\n  font: inherit;\n  font-size: 11px;\n  white-space: nowrap;\n  margin-left: auto;\n}\n.qb .qb-computer-toggle {\n  flex: none;\n  min-height: 32px;\n  padding: 5px 11px;\n  white-space: nowrap;\n}\n.qb .qb-computer-toggle[aria-expanded='true'] {\n  color: var(--accent);\n  background: var(--tint);\n  border-color: color-mix(in srgb, var(--accent) 26%, var(--surface));\n}\n.qb .qb-computer-toggle[aria-expanded='true']:hover {\n  background: color-mix(in srgb, var(--solid) 13%, var(--surface));\n}\n.qb main[hidden] {\n  display: none;\n}\n.qb-body,\n.qb-content {\n  display: flex;\n  min-height: 0;\n  flex: 1;\n  min-width: 0;\n}\n.qb-body {\n  padding: 0 8px 8px;\n  gap: 8px;\n}\n.qb-sheet {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  border-radius: 16px;\n  overflow: hidden;\n}\n.qb main {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n  flex: 1;\n  overflow: auto;\n  container: workspace / inline-size;\n}\n.qb .qb-nav,\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 20px;\n}\n.qb .qb-nav {\n  padding-inline: 22px 12px;\n  justify-content: space-between;\n  gap: 8px;\n  border-bottom: 1px solid var(--rule);\n}\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  flex: 0 1 auto;\n  overflow-x: auto;\n  scrollbar-width: none;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb .qb-nav > div button,\n.qb .qb-tabs button {\n  position: relative;\n  border: 0;\n  background: transparent;\n  padding: 0 2px;\n  min-height: 46px;\n  border-radius: 0;\n  flex: none;\n  color: var(--muted);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true']) {\n  color: var(--ink);\n  font-weight: 600;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true'])::after {\n  content: '';\n  position: absolute;\n  inset: auto 0 0;\n  height: 2px;\n  background: var(--solid);\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:not(:disabled):hover {\n  background: transparent;\n  color: var(--ink);\n}\n.qb .qb-count {\n  background: var(--rule);\n  color: var(--ink);\n  padding: 1px 5px;\n  border-radius: 6px;\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n}\n.qb-rail {\n  width: 220px;\n  flex: none;\n  min-height: 0;\n}\n.qb-roster {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  gap: 12px;\n  padding: 5px 4px 2px;\n}\n.qb-rail-scroll {\n  min-height: 0;\n  overflow: auto;\n  flex: 1;\n  scrollbar-width: thin;\n}\n.qb-roster-top,\n.qb-rail-title {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 2px;\n}\n.qb .qb-roster button {\n  border: none;\n  background: transparent;\n  min-height: 34px;\n  gap: 8px;\n  font-size: 13px;\n  text-align: left;\n  padding: 7px 9px;\n}\n.qb .qb-roster button:not(:disabled):hover,\n.qb .qb-roster button[aria-current='true'] {\n  background: var(--rule);\n}\n.qb .qb-roster-top button:last-child {\n  background: var(--surface);\n  border: 1px solid var(--line);\n  gap: 4px;\n}\n.qb-rail-title {\n  padding: 0 3px 1px 9px;\n  margin-top: 14px;\n}\n.qb-rail-title:first-child {\n  margin-top: 0;\n}\n.qb .qb-rail-title h2,\n.qb .qb-rail-title button {\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--muted);\n}\n.qb .qb-rail-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  justify-content: flex-start;\n  gap: 9px;\n  margin: 2px 0;\n}\n.qb .qb-rail-item svg,\n.qb .qb-env svg {\n  color: var(--muted);\n}\n.qb .qb-rail-item[aria-current='true'] {\n  font-weight: 600;\n}\n.qb .qb-rail-item[aria-current='true'] svg {\n  color: var(--accent);\n}\n.qb-rail-item span:first-of-type,\n.qb-env b,\n.qb .qb-shots > span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  min-width: 0;\n}\n.qb .qb-running {\n  color: var(--green);\n  margin-left: auto;\n  font-size: 11px;\n  flex: none;\n}\n.qb .qb-rail-info {\n  display: block;\n  padding: 10px;\n}\n.qb .qb-all-tasks {\n  color: var(--muted);\n}\n.qb .qb-env {\n  justify-content: flex-start;\n  width: 100%;\n  min-width: 0;\n}\n.qb-env span {\n  display: grid;\n  flex: 1;\n  gap: 2px;\n  min-width: 0;\n}\n.qb .qb-env b {\n  font-weight: 500;\n}\n.qb.qb-portal {\n  display: contents;\n}\n.qb dialog,\n.qb-confirm {\n  -webkit-app-region: no-drag;\n  color: var(--ink);\n  background: var(--surface);\n  border-radius: 16px;\n  border: 1px solid var(--line);\n  margin: auto;\n  max-width: min(94vw, 880px);\n  max-height: 90dvh;\n  padding: 18px;\n  overscroll-behavior: contain;\n}\n.qb dialog::backdrop,\n.qb-confirm::backdrop {\n  background: rgb(12 21 38 / 36%);\n}\n.qb .qb-modal[open] {\n  width: min(560px, 94vw);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  padding: 0;\n}\n.qb-modal > header,\n.qb-modal footer {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  padding: 14px 20px;\n  gap: 10px;\n  flex: none;\n}\n.qb-modal footer {\n  border-top: 1px solid var(--rule);\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n.qb-modal form,\n.qb-modal-body {\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n}\n.qb-modal-body {\n  gap: 16px;\n  overflow: auto;\n  padding: 4px 20px 22px;\n}\n.qb-modal-body > p,\n.qb-confirm p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-confirm {\n  width: 390px;\n  padding: 22px;\n}\n.qb-confirm strong {\n  font-size: 16px;\n}\n.qb-confirm p {\n  margin: 10px 0 22px;\n}\n.qb-confirm button {\n  margin-right: 8px;\n}\n.qb-confirm button:last-child {\n  background: #b42832;\n  color: white;\n}\n.qb .qb-drawer[open] {\n  height: 100dvh;\n  max-height: 100dvh;\n  width: min(320px, 92vw);\n  margin: 0 auto 0 0;\n  border-radius: 0;\n  background: var(--frame);\n}\n.qb-drawer .qb-roster {\n  padding: 0 14px 12px;\n}\n.qb .qb-palette[open] {\n  margin-top: 10dvh;\n  max-height: 75dvh;\n  padding-bottom: 10px;\n}\n.qb-palette > .qb-search {\n  margin: 0 18px 10px;\n  flex: none;\n}\n.qb-palette [role='listbox'],\n.qb-env-list {\n  overflow: auto;\n  padding: 0 10px;\n  max-height: 54dvh;\n}\n.qb-palette button[role='option'],\n.qb-env-list button {\n  width: 100%;\n  justify-content: flex-start;\n  gap: 10px;\n  padding: 10px;\n  border: 0;\n  text-align: left;\n}\n.qb-palette button[aria-selected='true'],\n.qb-env-list button[aria-pressed='true'] {\n  background: var(--tint);\n}\n.qb-palette small,\n.qb-env-list button > svg:last-child {\n  margin-left: auto;\n  flex: none;\n}\n.qb-env-list h3 {\n  padding: 12px 0 4px;\n}\n.qb-env-list small {\n  display: block;\n}\n@container studio (max-width:950px) {\n  .qb .qb-quick {\n    width: 32px;\n    padding: 0;\n    justify-content: center;\n    margin-inline: auto 0;\n  }\n  .qb-quick span,\n  .qb-quick kbd {\n    display: none;\n  }\n}\n@container studio (max-width:660px) {\n  .qb-body {\n    padding: 0;\n    gap: 0;\n  }\n  .qb-sheet {\n    border: 0;\n    border-radius: 0;\n  }\n  .qb .qb-nav {\n    padding-inline: 14px 10px;\n  }\n  .qb .qb-nav > div {\n    gap: 15px;\n  }\n  .qb-nav > div svg,\n  .qb-brand {\n    display: none;\n  }\n  .qb-toolbar {\n    gap: 6px;\n  }\n  .qb h1.qb-active {\n    font-size: 15px;\n    max-width: none;\n    border-left: 0;\n    padding-left: 0;\n  }\n  .qb .qb-computer-toggle {\n    padding-inline: 8px;\n    font-size: 12px;\n  }\n  .qb .qb-toolbar button {\n    min-height: 32px;\n  }\n}\n@container studio (max-width:390px) {\n  .qb .qb-nav > div {\n    gap: 10px;\n  }\n  .qb .qb-nav button {\n    font-size: 12px;\n  }\n  .qb-nav .qb-count,\n  .qb-state::before {\n    display: none;\n  }\n  .qb-state {\n    max-width: 65px;\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n}\n@media (pointer: coarse) {\n  .qb .qb-icon,\n  .qb .qb-toolbar .qb-quick {\n    min-width: 40px;\n    min-height: 40px;\n  }\n  .qb .qb-toolbar .qb-computer-toggle,\n  .qb .qb-rail-item,\n  .qb .qb-attach,\n  .qb .qb-tabs button,\n  .qb .qb-message-tools button {\n    min-height: 40px;\n  }\n  .qb .qb-task-actions .qb-icon {\n    min-width: 38px;\n  }\n  .qb .qb-modal :is(input:not([type='checkbox']), select, textarea),\n  .qb .qb-composer textarea {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .qb button,\n  .qb a,\n  .qb .qb-attach {\n    transition: none;\n  }\n}\n";
+  var studio_default = "/* 48px toolbar above a 228px rail, fluid workspace and 8px outer gutter. */\n.qb,\n.qb-confirm {\n  --surface: var(--dsw-alias-bg-base, Canvas);\n  --ink: var(--dsw-alias-label-primary, CanvasText);\n  --accent: color-mix(in srgb, #3a78ec 72%, var(--ink));\n  --solid: #2457be;\n  --muted: color-mix(in srgb, var(--ink) 74%, var(--surface));\n  --line: color-mix(in srgb, var(--ink) 16%, var(--surface));\n  --rule: color-mix(in srgb, var(--ink) 10%, var(--surface));\n  --soft: color-mix(in srgb, var(--ink) 6%, var(--surface));\n  --frame: color-mix(in srgb, #7185ad 10%, var(--surface));\n  --tint: color-mix(in srgb, var(--solid) 11%, var(--surface));\n  --danger: color-mix(in srgb, #db3737 82%, var(--ink));\n  --green: color-mix(in srgb, #138568 85%, var(--ink));\n  --amber: color-mix(in srgb, #c56a04 78%, var(--ink));\n  color: var(--ink);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1.55;\n  text-align: start;\n  overflow-wrap: anywhere;\n  accent-color: var(--solid);\n  box-sizing: border-box;\n}\n.qb {\n  height: 100%;\n  width: 100%;\n  isolation: isolate;\n  container: studio / inline-size;\n  display: flex;\n  flex-direction: column;\n  background: var(--frame);\n  overflow: hidden;\n}\n.qb *,\n.qb *::before,\n.qb *::after,\n.qb-confirm * {\n  box-sizing: border-box;\n}\n.qb :where(h1, h2, h3, p, pre, ol, ul, fieldset) {\n  margin: 0;\n}\n.qb :where(h1, h2, h3, b, strong) {\n  font-weight: 600;\n  color: inherit;\n}\n.qb h2 {\n  font-size: 19px;\n  line-height: 1.4;\n  letter-spacing: -0.02em;\n}\n.qb h3 {\n  font-size: 14px;\n  line-height: 1.45;\n}\n.qb small,\n.qb .qb-muted {\n  color: var(--muted);\n  font-size: 12px;\n}\n.qb :is(pre, code, kbd) {\n  font-family: ui-monospace, monospace;\n}\n.qb svg {\n  flex: none;\n  display: inline-block;\n  vertical-align: middle;\n}\n.qb :where(button, select, input, textarea),\n.qb-confirm button,\n.qb .qb-attach {\n  font: inherit;\n  line-height: 1.45;\n  color: inherit;\n  font-size: 13px;\n  border-radius: 8px;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  padding: 7px 10px;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb input:not([type='checkbox'], [type='radio'], [type='file']),\n.qb select {\n  min-height: 35px;\n}\n.qb :is(input, textarea)::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.qb textarea {\n  resize: vertical;\n  line-height: 1.65;\n}\n.qb input[type='checkbox'],\n.qb input[type='radio'] {\n  width: 16px;\n  height: 16px;\n  flex: none;\n  margin: 0;\n  cursor: pointer;\n}\n.qb button,\n.qb-select,\n.qb-confirm button,\n.qb .qb-attach {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  font-weight: 500;\n  cursor: pointer;\n  min-height: 32px;\n  line-height: 1.4;\n  padding: 6px 10px;\n  white-space: normal;\n  text-align: center;\n}\n.qb button,\n.qb a,\n.qb-attach {\n  transition:\n    background-color 0.14s,\n    color 0.14s,\n    border-color 0.14s;\n}\n.qb button:disabled,\n.qb :is(input, textarea, select):disabled {\n  cursor: not-allowed;\n  opacity: 0.52;\n}\n.qb button:not(:disabled):hover,\n.qb .qb-attach:hover,\n.qb-confirm button:hover {\n  background: var(--soft);\n  border-color: color-mix(in srgb, var(--ink) 22%, var(--surface));\n}\n.qb :is(button, input, select, textarea, summary, a, div, section):focus-visible,\n.qb .qb-attach:focus-within,\n.qb-confirm button:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: -2px;\n}\n.qb .qb-primary,\n.qb .qb-primary:hover:not(:disabled) {\n  color: white;\n  background: var(--solid);\n  border-color: transparent;\n}\n.qb .qb-primary:hover:not(:disabled) {\n  background: #204ba4;\n}\n.qb .qb-danger {\n  color: var(--danger);\n}\n.qb .qb-quiet,\n.qb .qb-icon {\n  border-color: transparent;\n  background: transparent;\n}\n.qb .qb-icon {\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  flex: none;\n  color: var(--muted);\n}\n.qb :is(.qb-quiet, .qb-icon):not(:disabled):hover {\n  background: var(--rule);\n  color: var(--ink);\n  border-color: transparent;\n}\n.qb .qb-row,\n.qb .qb-between {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n.qb .qb-between {\n  justify-content: space-between;\n}\n.qb a {\n  color: var(--accent);\n  text-decoration: none;\n  cursor: pointer;\n}\n.qb a:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.qb summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.qb :is(.qb-search, .qb-quick) {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  border: 1px solid var(--line);\n  border-radius: 9px;\n  padding: 0 10px;\n  background: var(--surface);\n  color: var(--muted);\n  min-width: 0;\n  max-width: 100%;\n  font-size: 13px;\n}\n.qb .qb-search input[type='search'] {\n  min-width: 0;\n  width: 100%;\n  color: var(--ink);\n  background: transparent;\n  outline: none;\n  border: none;\n  padding: 6px 0;\n}\n.qb .qb-search:focus-within {\n  outline: 2px solid var(--accent);\n  outline-offset: -1px;\n}\n.qb .qb-notice {\n  margin: 8px 16px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: var(--tint);\n  border-radius: 9px;\n  padding: 8px 12px;\n  font-size: 13px;\n  max-height: 28vh;\n  overflow: auto;\n  flex: none;\n}\n.qb .qb-notice > span {\n  flex: 1;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.qb .qb-error {\n  color: var(--danger);\n  background: color-mix(in srgb, #e86955 9%, var(--surface));\n}\n.qb .qb-blank {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  text-align: center;\n  gap: 10px;\n  flex-direction: column;\n  margin: auto;\n  padding: 40px 20px;\n  max-width: 440px;\n}\n.qb .qb-blank > svg {\n  color: var(--muted);\n}\n.qb .qb-blank strong {\n  font-size: 16px;\n}\n.qb .qb-blank p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  flex: 0 0 48px;\n  padding: 0 12px;\n  padding-inline-start: calc(12px + var(--dsh-frame-leading-clearance, 0px));\n}\n.qb-brand {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 15px;\n  font-weight: 650;\n  letter-spacing: -0.025em;\n}\n.qb-brand svg {\n  color: var(--accent);\n}\n.qb h1.qb-active {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  max-width: 25%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  padding-left: 12px;\n  border-left: 1px solid var(--line);\n}\n.qb-state,\n.qb-dot {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 12px;\n  color: var(--muted);\n  white-space: nowrap;\n}\n.qb-state::before,\n.qb-dot::before {\n  content: '';\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  flex: none;\n}\n.qb [data-state='running'],\n.qb [data-state='active'],\n.qb [data-state='rescheduling'] {\n  color: var(--green);\n}\n.qb [data-state='needs_approval'] {\n  color: var(--amber);\n}\n.qb [data-state='failed'] {\n  color: var(--danger);\n}\n.qb [data-state='offline'] {\n  color: var(--muted);\n}\n.qb .qb-quick {\n  width: clamp(180px, 26%, 360px);\n  margin-inline: auto;\n  justify-content: flex-start;\n  font-size: 12px;\n  flex: none;\n  font-weight: 400;\n}\n.qb kbd {\n  font: inherit;\n  font-size: 11px;\n  white-space: nowrap;\n  margin-left: auto;\n}\n.qb .qb-computer-toggle {\n  flex: none;\n  min-height: 32px;\n  padding: 5px 11px;\n  white-space: nowrap;\n}\n.qb .qb-computer-toggle[aria-expanded='true'] {\n  color: var(--accent);\n  background: var(--tint);\n  border-color: color-mix(in srgb, var(--accent) 26%, var(--surface));\n}\n.qb .qb-computer-toggle[aria-expanded='true']:hover {\n  background: color-mix(in srgb, var(--solid) 13%, var(--surface));\n}\n.qb main[hidden] {\n  display: none;\n}\n.qb-body,\n.qb-content {\n  display: flex;\n  min-height: 0;\n  flex: 1;\n  min-width: 0;\n}\n.qb-body {\n  padding: 0 8px 8px;\n  gap: 8px;\n}\n.qb-sheet {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  border-radius: 16px;\n  overflow: hidden;\n}\n.qb main {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n  flex: 1;\n  overflow: auto;\n  container: workspace / inline-size;\n}\n.qb .qb-nav,\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 20px;\n}\n.qb .qb-nav {\n  padding-inline: 22px 12px;\n  justify-content: space-between;\n  gap: 8px;\n  border-bottom: 1px solid var(--rule);\n}\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  flex: 0 1 auto;\n  overflow-x: auto;\n  scrollbar-width: none;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb .qb-nav > div button,\n.qb .qb-tabs button {\n  position: relative;\n  border: 0;\n  background: transparent;\n  padding: 0 2px;\n  min-height: 46px;\n  border-radius: 0;\n  flex: none;\n  color: var(--muted);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true']) {\n  color: var(--ink);\n  font-weight: 600;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true'])::after {\n  content: '';\n  position: absolute;\n  inset: auto 0 0;\n  height: 2px;\n  background: var(--solid);\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:not(:disabled):hover {\n  background: transparent;\n  color: var(--ink);\n}\n.qb .qb-count {\n  background: var(--rule);\n  color: var(--ink);\n  padding: 1px 5px;\n  border-radius: 6px;\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n}\n.qb-rail {\n  width: 220px;\n  flex: none;\n  min-height: 0;\n}\n.qb-roster {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  gap: 12px;\n  padding: 5px 4px 2px;\n}\n.qb-rail-scroll {\n  min-height: 0;\n  overflow: auto;\n  flex: 1;\n  scrollbar-width: thin;\n}\n.qb-roster-top,\n.qb-rail-title {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 2px;\n}\n.qb .qb-roster button {\n  border: none;\n  background: transparent;\n  min-height: 34px;\n  gap: 8px;\n  font-size: 13px;\n  text-align: left;\n  padding: 7px 9px;\n}\n.qb .qb-roster button:not(:disabled):hover,\n.qb .qb-roster button[aria-current='true'] {\n  background: var(--rule);\n}\n.qb .qb-roster-top button:last-child {\n  background: var(--surface);\n  border: 1px solid var(--line);\n  gap: 4px;\n}\n.qb-rail-title {\n  padding: 0 3px 1px 9px;\n  margin-top: 14px;\n}\n.qb-rail-title:first-child {\n  margin-top: 0;\n}\n.qb .qb-rail-title h2,\n.qb .qb-rail-title button {\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--muted);\n}\n.qb .qb-rail-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  justify-content: flex-start;\n  gap: 9px;\n  margin: 2px 0;\n}\n.qb .qb-rail-item svg,\n.qb .qb-env svg {\n  color: var(--muted);\n}\n.qb .qb-rail-item[aria-current='true'] {\n  font-weight: 600;\n}\n.qb .qb-rail-item[aria-current='true'] svg {\n  color: var(--accent);\n}\n.qb-rail-item span:first-of-type,\n.qb-env b,\n.qb .qb-shots > span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  min-width: 0;\n}\n.qb .qb-running {\n  color: var(--green);\n  margin-left: auto;\n  font-size: 11px;\n  flex: none;\n}\n.qb .qb-rail-info {\n  display: block;\n  padding: 10px;\n}\n.qb .qb-all-tasks {\n  color: var(--muted);\n}\n.qb .qb-env {\n  justify-content: flex-start;\n  width: 100%;\n  min-width: 0;\n}\n.qb-env span {\n  display: grid;\n  flex: 1;\n  gap: 2px;\n  min-width: 0;\n}\n.qb .qb-env b {\n  font-weight: 500;\n}\n.qb.qb-portal {\n  display: contents;\n}\n.qb dialog,\n.qb-confirm {\n  -webkit-app-region: no-drag;\n  color: var(--ink);\n  background: var(--surface);\n  border-radius: 16px;\n  border: 1px solid var(--line);\n  margin: auto;\n  max-width: min(94vw, 880px);\n  max-height: 90dvh;\n  padding: 18px;\n  overscroll-behavior: contain;\n}\n.qb dialog::backdrop,\n.qb-confirm::backdrop {\n  background: rgb(12 21 38 / 36%);\n}\n.qb .qb-modal[open] {\n  width: min(560px, 94vw);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  padding: 0;\n}\n.qb-modal > header,\n.qb-modal footer {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  padding: 14px 20px;\n  gap: 10px;\n  flex: none;\n}\n.qb-modal footer {\n  border-top: 1px solid var(--rule);\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n.qb-modal form,\n.qb-modal-body {\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n}\n.qb-modal-body {\n  gap: 16px;\n  overflow: auto;\n  padding: 4px 20px 22px;\n}\n.qb-modal-body > p,\n.qb-confirm p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-confirm {\n  width: 390px;\n  padding: 22px;\n}\n.qb-confirm strong {\n  font-size: 16px;\n}\n.qb-confirm p {\n  margin: 10px 0 22px;\n}\n.qb-confirm button {\n  margin-right: 8px;\n}\n.qb-confirm button:last-child {\n  background: #b42832;\n  color: white;\n}\n.qb .qb-drawer[open] {\n  height: 100dvh;\n  max-height: 100dvh;\n  width: min(320px, 92vw);\n  margin: 0 auto 0 0;\n  border-radius: 0;\n  background: var(--frame);\n}\n.qb-drawer .qb-roster {\n  padding: 0 14px 12px;\n}\n.qb .qb-palette[open] {\n  margin-top: 10dvh;\n  max-height: 75dvh;\n  padding-bottom: 10px;\n}\n.qb-palette > .qb-search {\n  margin: 0 18px 10px;\n  flex: none;\n}\n.qb-palette [role='listbox'],\n.qb-env-list {\n  overflow: auto;\n  padding: 0 10px;\n  max-height: 54dvh;\n}\n.qb-palette button[role='option'],\n.qb-env-list button {\n  width: 100%;\n  justify-content: flex-start;\n  gap: 10px;\n  padding: 10px;\n  border: 0;\n  text-align: left;\n}\n.qb-palette button[aria-selected='true'],\n.qb-env-list button[aria-pressed='true'] {\n  background: var(--tint);\n}\n.qb-palette small,\n.qb-env-list button > svg:last-child {\n  margin-left: auto;\n  flex: none;\n}\n.qb-env-list h3 {\n  padding: 12px 0 4px;\n}\n.qb-env-list small {\n  display: block;\n}\n@container studio (max-width:950px) {\n  .qb .qb-quick {\n    width: 32px;\n    padding: 0;\n    justify-content: center;\n    margin-inline: auto 0;\n  }\n  .qb-quick span,\n  .qb-quick kbd {\n    display: none;\n  }\n}\n@container studio (max-width:660px) {\n  .qb-body {\n    padding: 0;\n    gap: 0;\n  }\n  .qb-sheet {\n    border: 0;\n    border-radius: 0;\n  }\n  .qb .qb-nav {\n    padding-inline: 14px 10px;\n  }\n  .qb .qb-nav > div {\n    gap: 15px;\n  }\n  .qb-nav > div svg,\n  .qb-brand {\n    display: none;\n  }\n  .qb-toolbar {\n    gap: 6px;\n  }\n  .qb h1.qb-active {\n    font-size: 15px;\n    max-width: none;\n    border-left: 0;\n    padding-left: 0;\n  }\n  .qb .qb-computer-toggle {\n    padding-inline: 8px;\n    font-size: 12px;\n  }\n  .qb .qb-toolbar button {\n    min-height: 32px;\n  }\n}\n@container studio (max-width:390px) {\n  .qb .qb-nav > div {\n    gap: 10px;\n  }\n  .qb .qb-nav button {\n    font-size: 12px;\n  }\n  .qb-nav .qb-count,\n  .qb-state::before {\n    display: none;\n  }\n  .qb-state {\n    max-width: 65px;\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n}\n@media (pointer: coarse) {\n  .qb .qb-icon,\n  .qb .qb-toolbar .qb-quick {\n    min-width: 40px;\n    min-height: 40px;\n  }\n  .qb .qb-toolbar .qb-computer-toggle,\n  .qb .qb-rail-item,\n  .qb .qb-attach,\n  .qb .qb-tabs button,\n  .qb .qb-message-tools button {\n    min-height: 40px;\n  }\n  .qb .qb-task-actions .qb-icon {\n    min-width: 38px;\n  }\n  .qb .qb-modal :is(input:not([type='checkbox']), select, textarea),\n  .qb .qb-composer textarea {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .qb button,\n  .qb a,\n  .qb .qb-attach {\n    transition: none;\n  }\n}\n";
 
   // src/ui/chat.css
-  var chat_default = ".qb .qb-sizer {\n  width: 8px;\n  flex: none;\n  display: grid;\n  place-items: center;\n  background: var(--soft);\n  touch-action: none;\n  cursor: ew-resize;\n}\n.qb .qb-sizer::after {\n  content: '';\n  width: 4px;\n  height: 32px;\n  background: var(--line);\n  border-radius: 4px;\n}\n.qb .qb-sizer:hover {\n  background: var(--line);\n}\n.qb-usage {\n  display: flex;\n  align-items: center;\n  gap: 4px 10px;\n  flex-wrap: wrap;\n  padding: 10px 20px 4px;\n  color: var(--muted);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.qb .qb-usage button:first-child {\n  padding: 3px 6px;\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--ink);\n  max-width: 52%;\n  min-height: 28px;\n}\n.qb-usage button span {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.qb .qb-usage .qb-home {\n  color: var(--accent);\n  font-size: 12px;\n  padding: 2px 4px;\n}\n.qb-permission {\n  margin-left: auto;\n}\n.qb-usage b {\n  color: var(--amber);\n}\n.qb-intro {\n  margin: auto;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  text-align: center;\n  padding: 24px 8px;\n  gap: 10px;\n}\n.qb-intro > svg,\n.qb-byline > svg {\n  color: var(--accent);\n}\n.qb-intro h2 {\n  font-size: 23px;\n}\n.qb-intro p {\n  max-width: 36em;\n  color: var(--muted);\n}\n.qb-intro > div {\n  width: min(100%, 400px);\n  margin-top: 12px;\n}\n.qb .qb-intro button {\n  display: flex;\n  justify-content: flex-start;\n  width: 100%;\n  gap: 12px;\n  border: none;\n  border-radius: 8px;\n  padding: 13px 12px;\n  color: var(--ink);\n}\n.qb-intro button svg:last-child {\n  margin-left: auto;\n  color: var(--muted);\n}\n.qb-message:focus {\n  outline: 2px solid var(--accent);\n  outline-offset: 4px;\n  border-radius: 8px;\n}\n.qb-message {\n  scroll-margin-top: 16px;\n  position: relative;\n  display: flex;\n  align-items: flex-start;\n  flex-direction: column;\n  gap: 6px;\n}\n.qb-message-body {\n  max-width: 100%;\n  min-width: 0;\n  width: 100%;\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n.qb .qb-user {\n  align-items: flex-end;\n}\n.qb-user .qb-message-body {\n  width: fit-content;\n  max-width: 86%;\n}\n.qb-bubble {\n  padding: 11px 16px;\n  line-height: 1.7;\n  border-radius: 16px 16px 4px 16px;\n  background: var(--tint);\n  white-space: pre-wrap;\n}\n.qb-byline,\n.qb-message-tools {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.qb-message-tools {\n  gap: 2px;\n  min-height: 26px;\n}\n.qb-message-tools .qb-icon {\n  width: 27px;\n  min-height: 26px;\n  height: 26px;\n}\n.qb-message-tools svg {\n  width: 14px;\n  height: 14px;\n}\n.qb-byline strong {\n  font-size: 13px;\n}\n.qb .qb-composer {\n  margin: 8px auto 18px;\n  width: min(calc(100% - 48px), 820px);\n  padding: 10px 12px 9px;\n  border: 1px solid color-mix(in srgb, var(--ink) 19%, var(--surface));\n  border-radius: 16px;\n  max-height: 48%;\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: none;\n}\n.qb-composer:focus-within,\n.qb .qb-composer[data-drag='true'] {\n  border-color: var(--accent);\n}\n.qb .qb-composer textarea {\n  background: transparent;\n  display: block;\n  field-sizing: content;\n  width: 100%;\n  min-height: 52px;\n  max-height: 145px;\n  resize: none;\n  border: none;\n  outline: none;\n  padding: 4px 5px;\n  font-size: 14px;\n}\n.qb-composer-tools {\n  display: flex;\n  gap: 4px;\n  align-items: center;\n  margin-top: 4px;\n}\n.qb-composer-tools small {\n  margin-left: auto;\n  padding-right: 8px;\n}\n.qb .qb-attach {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  border: 0;\n  background: transparent;\n  position: relative;\n  overflow: hidden;\n  color: var(--muted);\n  font-size: 13px;\n  cursor: pointer;\n  padding: 6px 8px;\n  border-radius: 7px;\n  min-height: 32px;\n  flex: none;\n}\n.qb-attach input {\n  position: absolute;\n  inset: 0;\n  opacity: 0;\n  cursor: pointer;\n  width: 100%;\n  height: 100%;\n}\n.qb .qb-attachments {\n  min-height: 0;\n  overflow-y: auto;\n  max-height: 15dvh;\n}\n.qb .qb-mentions {\n  position: absolute;\n  z-index: 2;\n  left: 0;\n  bottom: calc(100% + 6px);\n  width: min(420px, 100%);\n  max-height: min(250px, 28dvh);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 5px;\n  border: 1px solid var(--line);\n  border-radius: 12px;\n  background: var(--surface);\n  font-size: 13px;\n}\n.qb .qb-mentions[role='status'] {\n  padding: 12px;\n  color: var(--muted);\n}\n.qb-mentions [role='option'] {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n  padding: 9px 10px;\n  min-height: 40px;\n  border-radius: 7px;\n}\n.qb-mentions [role='option'] span {\n  flex: 1;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.qb-mentions [role='option']:hover {\n  background: var(--soft);\n}\n.qb-mentions [aria-selected='true'] {\n  background: var(--tint);\n}\n.qb-mentions [aria-selected='true'] svg {\n  color: var(--accent);\n}\n.qb .qb-attachments button {\n  max-width: 100%;\n  font-size: 12px;\n  overflow-wrap: anywhere;\n  background: var(--soft);\n}\n.qb .qb-composer .qb-primary {\n  padding: 0;\n  width: 34px;\n  height: 34px;\n  border-radius: 50%;\n}\n.qb .qb-composer .qb-primary:disabled {\n  background: var(--rule);\n  color: var(--muted);\n  opacity: 1;\n}\n.qb-computer {\n  padding: 16px;\n  display: flex;\n  flex: none;\n  gap: 12px;\n  flex-direction: column;\n  min-height: 0;\n  min-width: 0;\n  overflow: auto;\n}\n.qb-content[data-layout='desktop'] .qb-computer {\n  padding-inline: max(18px, (100% - 1024px)/2);\n}\n.qb .qb-computer .qb-tabs {\n  gap: 15px;\n  border-bottom: 1px solid var(--line);\n}\n.qb .qb-computer .qb-tabs button {\n  min-height: 38px;\n}\n.qb .qb-sizer {\n  background: transparent;\n  width: 7px;\n  position: relative;\n}\n.qb .qb-sizer::before {\n  content: '';\n  position: absolute;\n  height: 100%;\n  width: 1px;\n  background: var(--line);\n}\n.qb .qb-sizer:hover::before {\n  background: var(--solid);\n}\n.qb-scroll-area {\n  position: relative;\n  flex: 1;\n  min-height: 0;\n}\n.qb-scroll {\n  /* Keep sticky table headers below the jump button. */\n  isolation: isolate;\n  height: 100%;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  overflow-anchor: none;\n}\n.qb-transcript {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  min-height: 100%;\n  padding: 20px 24px;\n}\n.qb-transcript > * {\n  width: min(100%, 800px);\n  align-self: center;\n  flex: none;\n  min-width: 0;\n}\n.qb .qb-jump {\n  position: absolute;\n  bottom: 12px;\n  left: 50%;\n  transform: translateX(-50%);\n  border-radius: 18px;\n  border-color: var(--line);\n  color: var(--surface);\n  background: var(--ink);\n  white-space: nowrap;\n}\n.qb .qb-jump:not(:disabled):hover {\n  color: var(--surface);\n  background: var(--muted);\n}\n.qb-steps {\n  color: var(--muted);\n  font-size: 12px;\n}\n.qb-steps ol {\n  padding-left: 20px;\n  line-height: 1.85;\n}\n.qb-events {\n  font-size: 13px;\n}\n.qb-events > * {\n  padding: 6px 0;\n  border-top: 1px solid var(--line);\n}\n.qb-events > div {\n  padding: 10px 0 10px 18px;\n}\n.qb-event {\n  display: inline-flex;\n  width: calc(100% - 18px);\n  vertical-align: top;\n  justify-content: space-between;\n  gap: 6px;\n}\n.qb-events > div .qb-event {\n  width: 100%;\n}\n.qb-event small {\n  white-space: nowrap;\n  flex: none;\n}\n.qb-events details > :is(small, code) {\n  display: block;\n  margin: 4px 0 0 18px;\n}\n.qb-events code,\n.qb-steps code {\n  display: block;\n  white-space: pre-wrap;\n  word-break: break-word;\n  color: inherit;\n}\n.qb-progress {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  flex-wrap: wrap;\n  padding: 9px 20px;\n  font-size: 13px;\n  background: var(--soft);\n  font-variant-numeric: tabular-nums;\n}\n.qb-progress small {\n  width: 100%;\n}\n.qb .qb-table-wrap {\n  max-width: 100%;\n  overflow: auto;\n  max-height: 50vh;\n  overscroll-behavior-inline: contain;\n  container-type: inline-size;\n}\n.qb .qb-table-tools {\n  display: flex;\n  gap: 8px;\n  margin: 0 0 5px;\n  justify-content: flex-end;\n}\n.qb .qb-table-tools button {\n  font-size: 12px;\n  padding: 3px 8px;\n}\n.qb table {\n  border-collapse: collapse;\n  width: max-content;\n  min-width: 100%;\n  font-variant-numeric: tabular-nums;\n}\n.qb :is(th, td) {\n  padding: 7px 10px;\n  border: 1px solid var(--line);\n  white-space: normal;\n  overflow-wrap: anywhere;\n  word-break: normal;\n  max-width: 34ch;\n}\n.qb th {\n  background: var(--soft);\n  white-space: nowrap;\n  text-align: left;\n}\n.qb :is(th, td).qb-number {\n  text-align: right;\n  white-space: nowrap;\n}\n.qb dialog.qb-wide {\n  width: max-content;\n  max-width: 94vw;\n  max-height: 86vh;\n  overflow: auto;\n}\n.qb .qb-wide .qb-table-wrap {\n  container-type: normal;\n  margin-top: 12px;\n  max-height: calc(86vh - 96px);\n}\n.qb .qb-table-wrap thead {\n  position: sticky;\n  inset-block-start: 0;\n  z-index: 1;\n  background: var(--surface);\n}\n@container (max-width: 490px) {\n  .qb-table-wrap :is(th, td) {\n    padding-inline: 6px;\n    font-size: 13px;\n  }\n}\n@container (max-width: 390px) {\n  .qb-table-wrap :is(th, td) {\n    padding-inline: 4px;\n    font-size: 12px;\n  }\n}\n.qb [data-testid='qoder-live-computer-panel'] > * {\n  flex-shrink: 0;\n  min-width: 0;\n}\n.qb-computer-head,\n.qb-file-row {\n  display: flex;\n  align-items: center;\n  gap: 6px 10px;\n  flex-wrap: wrap;\n  font-size: 13px;\n}\n.qb-computer-head strong,\n.qb-shots .qb-row strong {\n  flex: 1;\n  min-width: 0;\n}\n.qb-computer-head strong {\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.qb-computer-head small {\n  flex-basis: 100%;\n}\n.qb-computer-head {\n  gap: 2px 8px;\n}\n.qb .qb-file-row button {\n  text-align: left;\n  overflow-wrap: anywhere;\n  white-space: normal;\n}\n.qb-files .qb-file-row {\n  border-top: 1px solid var(--line);\n  padding: 6px 0;\n}\n.qb-files button {\n  border: none;\n  flex: 1;\n  background: transparent;\n}\n.qb :is(.qb-file-row, .qb-computer-head, .qb-shots) a {\n  font-size: 13px;\n  color: var(--accent);\n  white-space: nowrap;\n  text-underline-offset: 3px;\n}\n.qb-rich {\n  font-size: 14px;\n  line-height: 1.8;\n  min-width: 0;\n  overflow: auto;\n}\n.qb .qb-rich > * + * {\n  margin-top: 10px;\n}\n.qb .qb-rich .qb-table-tools {\n  margin-top: 6px;\n}\n.qb .qb-rich .qb-table-wrap {\n  margin-top: 3px;\n}\n.qb-rich > :first-child {\n  margin-top: 0;\n}\n.qb-rich > :last-child {\n  margin-bottom: 0;\n}\n\n.qb-rich :is(ul, ol) {\n  padding-left: 1.5em;\n  list-style: revert;\n}\n.qb pre,\n.qb-rich code {\n  font:\n    13px/1.6 ui-monospace,\n    monospace;\n  background: var(--soft);\n  border-radius: 5px;\n  padding: 2px 4px;\n}\n.qb pre {\n  padding: 12px;\n  overflow: auto;\n}\n.qb pre code {\n  background: none;\n  padding: 0;\n}\n.qb-rich pre button {\n  float: right;\n  padding: 2px 8px;\n}\n.qb-added {\n  background: #16a34a26;\n}\n.qb-removed {\n  background: #ef444426;\n  text-decoration: line-through;\n}\n.qb-shots {\n  background: var(--soft);\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 12px;\n  font-size: 12px;\n  display: grid;\n  gap: 10px;\n  grid-template-columns: minmax(0, 1fr);\n}\n.qb-shots > :is(pre, .qb-rich, .qb-table-wrap) {\n  max-height: 38vh;\n  margin: 0;\n  background: var(--surface);\n}\n.qb-shots > .qb-rich {\n  padding: 10px;\n}\n.qb-shots .qb-table-wrap {\n  font-size: 13px;\n}\n.qb-shots table {\n  width: 100%;\n}\n.qb-shots td:not(.qb-number) {\n  min-width: 3.9em;\n}\n.qb-shots select {\n  width: 100%;\n}\n.qb .qb-rich a {\n  color: var(--accent);\n  text-decoration: underline;\n  white-space: normal;\n  overflow-wrap: anywhere;\n}\n.qb-shots .qb-row {\n  justify-content: space-between;\n}\n.qb-shots .qb-frame {\n  padding: 0;\n  border: 0;\n  cursor: zoom-in;\n}\n.qb-shots img {\n  width: 100%;\n  max-height: 45vh;\n  object-fit: contain;\n  display: block;\n}\n@container workspace (max-width:540px) {\n  .qb-usage {\n    padding: 6px 16px 6px 10px;\n  }\n  .qb-permission {\n    display: none;\n  }\n  .qb-usage > span:last-of-type {\n    margin-left: auto;\n  }\n  .qb-transcript {\n    padding: 12px 16px;\n  }\n  .qb .qb-composer {\n    width: calc(100% - 24px);\n    margin: 4px auto 12px;\n    padding: 8px;\n  }\n  .qb-user .qb-message-body {\n    max-width: 92%;\n  }\n  .qb-composer-tools small {\n    display: none;\n  }\n  .qb-composer-tools button {\n    margin-left: auto;\n  }\n  .qb .qb-home svg {\n    display: none;\n  }\n  .qb .qb-usage button:first-child {\n    max-width: 42%;\n  }\n}\n@media (hover: hover) {\n  .qb-message-tools {\n    opacity: 0;\n  }\n  .qb-message:hover .qb-message-tools,\n  .qb-message:focus-within .qb-message-tools {\n    opacity: 1;\n  }\n}\n.qb dialog img {\n  width: auto;\n  max-width: 100%;\n  max-height: 80vh;\n}\n";
+  var chat_default = ".qb .qb-sizer {\n  width: 8px;\n  flex: none;\n  display: grid;\n  place-items: center;\n  background: var(--soft);\n  touch-action: none;\n  cursor: ew-resize;\n}\n.qb .qb-sizer::after {\n  content: '';\n  width: 4px;\n  height: 32px;\n  background: var(--line);\n  border-radius: 4px;\n}\n.qb .qb-sizer:hover {\n  background: var(--line);\n}\n.qb-usage {\n  display: flex;\n  align-items: center;\n  gap: 4px 10px;\n  flex-wrap: wrap;\n  padding: 10px 20px 4px;\n  color: var(--muted);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.qb .qb-usage button:first-child {\n  padding: 3px 6px;\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--ink);\n  max-width: 52%;\n  min-height: 28px;\n}\n.qb-usage button span {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.qb .qb-usage .qb-home {\n  color: var(--accent);\n  font-size: 12px;\n  padding: 2px 4px;\n}\n.qb-permission {\n  margin-left: auto;\n}\n.qb-usage b {\n  color: var(--amber);\n}\n.qb-intro {\n  margin: auto;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  text-align: center;\n  padding: 24px 8px;\n  gap: 10px;\n}\n.qb-intro > svg,\n.qb-byline > svg {\n  color: var(--accent);\n}\n.qb-intro h2 {\n  font-size: 23px;\n}\n.qb-intro p {\n  max-width: 36em;\n  color: var(--muted);\n}\n.qb-intro > div {\n  width: min(100%, 400px);\n  margin-top: 12px;\n}\n.qb .qb-intro button {\n  display: flex;\n  justify-content: flex-start;\n  width: 100%;\n  gap: 12px;\n  border: none;\n  border-radius: 8px;\n  padding: 13px 12px;\n  color: var(--ink);\n}\n.qb-intro button svg:last-child {\n  margin-left: auto;\n  color: var(--muted);\n}\n.qb-message:focus {\n  outline: 2px solid var(--accent);\n  outline-offset: 4px;\n  border-radius: 8px;\n}\n.qb-message {\n  scroll-margin-top: 16px;\n  position: relative;\n  display: flex;\n  align-items: flex-start;\n  flex-direction: column;\n  gap: 6px;\n}\n.qb-message-body {\n  max-width: 100%;\n  min-width: 0;\n  width: 100%;\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n.qb .qb-message-body .qb-notice {\n  margin: 0;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb .qb-user {\n  align-items: flex-end;\n}\n.qb-user .qb-message-body {\n  width: fit-content;\n  max-width: 86%;\n}\n.qb-bubble {\n  padding: 11px 16px;\n  line-height: 1.7;\n  border-radius: 16px 16px 4px 16px;\n  background: var(--tint);\n  white-space: pre-wrap;\n}\n.qb-byline,\n.qb-message-tools {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.qb-message-tools {\n  gap: 2px;\n  min-height: 26px;\n}\n.qb-message-tools .qb-icon {\n  width: 27px;\n  min-height: 26px;\n  height: 26px;\n}\n.qb-message-tools svg {\n  width: 14px;\n  height: 14px;\n}\n.qb-byline strong {\n  font-size: 13px;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.qb .qb-composer {\n  margin: 8px auto 18px;\n  width: min(calc(100% - 48px), 820px);\n  padding: 10px 12px 9px;\n  border: 1px solid color-mix(in srgb, var(--ink) 19%, var(--surface));\n  border-radius: 16px;\n  max-height: 48%;\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: none;\n}\n.qb-composer:focus-within,\n.qb .qb-composer[data-drag='true'] {\n  border-color: var(--accent);\n}\n.qb .qb-composer textarea {\n  background: transparent;\n  display: block;\n  field-sizing: content;\n  width: 100%;\n  min-height: 52px;\n  max-height: 145px;\n  resize: none;\n  border: none;\n  outline: none;\n  padding: 4px 5px;\n  font-size: 14px;\n}\n.qb-composer-tools {\n  display: flex;\n  gap: 4px;\n  align-items: center;\n  margin-top: 4px;\n}\n.qb-composer-tools small {\n  margin-left: auto;\n  padding-right: 8px;\n}\n.qb .qb-attach {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  border: 0;\n  background: transparent;\n  position: relative;\n  overflow: hidden;\n  color: var(--muted);\n  font-size: 13px;\n  cursor: pointer;\n  padding: 6px 8px;\n  border-radius: 7px;\n  min-height: 32px;\n  flex: none;\n}\n.qb-attach input {\n  position: absolute;\n  inset: 0;\n  opacity: 0;\n  cursor: pointer;\n  width: 100%;\n  height: 100%;\n}\n.qb .qb-attachments {\n  min-height: 0;\n  overflow-y: auto;\n  max-height: 15dvh;\n}\n.qb .qb-mentions {\n  position: absolute;\n  z-index: 2;\n  left: 0;\n  bottom: calc(100% + 6px);\n  width: min(420px, 100%);\n  max-height: min(250px, 28dvh);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 5px;\n  border: 1px solid var(--line);\n  border-radius: 12px;\n  background: var(--surface);\n  font-size: 13px;\n}\n.qb .qb-mentions[role='status'] {\n  padding: 12px;\n  color: var(--muted);\n}\n.qb-mentions [role='option'] {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n  padding: 9px 10px;\n  min-height: 40px;\n  border-radius: 7px;\n}\n.qb-mentions [role='option'] span {\n  flex: 1;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.qb-mentions [role='option']:hover {\n  background: var(--soft);\n}\n.qb-mentions [aria-selected='true'] {\n  background: var(--tint);\n}\n.qb-mentions [aria-selected='true'] svg {\n  color: var(--accent);\n}\n.qb .qb-attachments button {\n  max-width: 100%;\n  font-size: 12px;\n  overflow-wrap: anywhere;\n  background: var(--soft);\n}\n.qb .qb-composer .qb-primary {\n  padding: 0;\n  width: 34px;\n  height: 34px;\n  border-radius: 50%;\n}\n.qb .qb-composer .qb-primary:disabled {\n  background: var(--rule);\n  color: var(--muted);\n  opacity: 1;\n}\n.qb-computer {\n  padding: 16px;\n  display: flex;\n  flex: none;\n  gap: 12px;\n  flex-direction: column;\n  min-height: 0;\n  min-width: 0;\n  overflow: auto;\n}\n.qb-content[data-layout='desktop'] .qb-computer {\n  padding-inline: max(18px, (100% - 1024px)/2);\n}\n.qb .qb-computer .qb-tabs {\n  gap: 15px;\n  border-bottom: 1px solid var(--line);\n}\n.qb .qb-computer .qb-tabs button {\n  min-height: 38px;\n}\n.qb .qb-sizer {\n  background: transparent;\n  width: 7px;\n  position: relative;\n}\n.qb .qb-sizer::before {\n  content: '';\n  position: absolute;\n  height: 100%;\n  width: 1px;\n  background: var(--line);\n}\n.qb .qb-sizer:hover::before {\n  background: var(--solid);\n}\n.qb-scroll-area {\n  position: relative;\n  flex: 1;\n  min-height: 0;\n}\n.qb-scroll {\n  /* Keep sticky table headers below the jump button. */\n  isolation: isolate;\n  height: 100%;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  overflow-anchor: none;\n}\n.qb-transcript {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  min-height: 100%;\n  padding: 20px 24px;\n}\n.qb-transcript > * {\n  width: min(100%, 800px);\n  align-self: center;\n  flex: none;\n  min-width: 0;\n}\n.qb .qb-jump {\n  position: absolute;\n  bottom: 12px;\n  left: 50%;\n  transform: translateX(-50%);\n  border-radius: 18px;\n  border-color: var(--line);\n  color: var(--surface);\n  background: var(--ink);\n  white-space: nowrap;\n}\n.qb .qb-jump:not(:disabled):hover {\n  color: var(--surface);\n  background: var(--muted);\n}\n.qb-steps {\n  color: var(--muted);\n  font-size: 12px;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb-steps summary,\n.qb-steps li,\n.qb-steps strong {\n  min-width: 0;\n  max-width: 100%;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-steps ol {\n  padding-left: 20px;\n  line-height: 1.85;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb-events {\n  font-size: 13px;\n  min-width: 0;\n}\n.qb-events > * {\n  padding: 6px 0;\n  border-top: 1px solid var(--line);\n}\n.qb-events > div {\n  padding: 10px 0 10px 18px;\n}\n.qb-event {\n  display: inline-flex;\n  width: calc(100% - 18px);\n  min-width: 0;\n  vertical-align: top;\n  justify-content: space-between;\n  gap: 6px;\n}\n.qb-event > span:first-child {\n  min-width: 0;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-events > div .qb-event {\n  width: 100%;\n}\n.qb-event small {\n  white-space: nowrap;\n  flex: none;\n}\n.qb-events details > :is(small, code) {\n  display: block;\n  margin: 4px 0 0 18px;\n}\n.qb-events code,\n.qb-steps code {\n  display: block;\n  white-space: pre-wrap;\n  word-break: break-word;\n  color: inherit;\n}\n.qb-progress {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  flex-wrap: wrap;\n  padding: 9px 20px;\n  font-size: 13px;\n  background: var(--soft);\n  font-variant-numeric: tabular-nums;\n}\n.qb-progress small {\n  width: 100%;\n}\n.qb .qb-table-wrap {\n  max-width: 100%;\n  overflow: auto;\n  max-height: 50vh;\n  overscroll-behavior-inline: contain;\n  container-type: inline-size;\n}\n.qb .qb-table-tools {\n  display: flex;\n  gap: 8px;\n  margin: 0 0 5px;\n  justify-content: flex-end;\n}\n.qb .qb-table-tools button {\n  font-size: 12px;\n  padding: 3px 8px;\n}\n.qb table {\n  border-collapse: collapse;\n  width: max-content;\n  min-width: 100%;\n  font-variant-numeric: tabular-nums;\n}\n.qb :is(th, td) {\n  padding: 7px 10px;\n  border: 1px solid var(--line);\n  white-space: normal;\n  overflow-wrap: anywhere;\n  word-break: normal;\n  max-width: 34ch;\n}\n.qb th {\n  background: var(--soft);\n  white-space: nowrap;\n  text-align: left;\n}\n.qb :is(th, td).qb-number {\n  text-align: right;\n  white-space: nowrap;\n}\n.qb dialog.qb-wide {\n  width: max-content;\n  max-width: 94vw;\n  max-height: 86vh;\n  overflow: auto;\n}\n.qb .qb-wide .qb-table-wrap {\n  container-type: normal;\n  margin-top: 12px;\n  max-height: calc(86vh - 96px);\n}\n.qb .qb-table-wrap thead {\n  position: sticky;\n  inset-block-start: 0;\n  z-index: 1;\n  background: var(--surface);\n}\n@container (max-width: 490px) {\n  .qb-table-wrap :is(th, td) {\n    padding-inline: 6px;\n    font-size: 13px;\n  }\n}\n@container (max-width: 390px) {\n  .qb-table-wrap :is(th, td) {\n    padding-inline: 4px;\n    font-size: 12px;\n  }\n}\n.qb [data-testid='qoder-live-computer-panel'] > * {\n  flex-shrink: 0;\n  min-width: 0;\n}\n.qb-computer-head,\n.qb-file-row {\n  display: flex;\n  align-items: center;\n  gap: 6px 10px;\n  flex-wrap: wrap;\n  font-size: 13px;\n}\n.qb-computer-head strong,\n.qb-shots .qb-row strong {\n  flex: 1;\n  min-width: 0;\n}\n.qb-computer-head strong {\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.qb-computer-head small {\n  flex-basis: 100%;\n}\n.qb-computer-head {\n  gap: 2px 8px;\n}\n.qb .qb-file-row button {\n  text-align: left;\n  min-width: 0;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n  white-space: normal;\n}\n.qb-workers {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-width: 0;\n}\n.qb-worker {\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 8px 12px;\n  background: var(--soft);\n  min-width: 0;\n}\n.qb-worker summary {\n  padding: 2px 0;\n}\n.qb-worker-head {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  width: calc(100% - 18px);\n  min-width: 0;\n  flex-wrap: wrap;\n}\n.qb-worker-head strong {\n  min-width: 0;\n  overflow-wrap: anywhere;\n  font-size: 13px;\n}\n.qb-worker-head .qb-dot {\n  margin-left: auto;\n}\n.qb-worker-preview {\n  display: block;\n  margin-top: 4px;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-worker[open] .qb-worker-preview {\n  display: none;\n}\n.qb-worker-body {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  margin-top: 8px;\n  padding-top: 8px;\n  border-top: 1px solid var(--line);\n  min-width: 0;\n}\n.qb-worker-section {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.qb-worker-section > p {\n  font-size: 13px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-worker-section .qb-rich {\n  font-size: 13px;\n  line-height: 1.65;\n  padding: 8px 10px;\n  border-radius: 8px;\n  background: var(--surface);\n  border: 1px solid var(--rule);\n  max-height: 240px;\n}\n.qb-files .qb-file-row {\n  border-top: 1px solid var(--line);\n  padding: 6px 0;\n}\n.qb-files button {\n  border: none;\n  flex: 1;\n  background: transparent;\n}\n.qb :is(.qb-file-row, .qb-computer-head, .qb-shots) a {\n  font-size: 13px;\n  color: var(--accent);\n  white-space: nowrap;\n  text-underline-offset: 3px;\n}\n.qb-rich {\n  font-size: 14px;\n  line-height: 1.8;\n  min-width: 0;\n  overflow: auto;\n}\n.qb .qb-rich > * + * {\n  margin-top: 10px;\n}\n.qb .qb-rich .qb-table-tools {\n  margin-top: 6px;\n}\n.qb .qb-rich .qb-table-wrap {\n  margin-top: 3px;\n}\n.qb-rich > :first-child {\n  margin-top: 0;\n}\n.qb-rich > :last-child {\n  margin-bottom: 0;\n}\n\n.qb-rich :is(ul, ol) {\n  padding-left: 1.5em;\n  list-style: revert;\n}\n.qb pre,\n.qb-rich code {\n  font:\n    13px/1.6 ui-monospace,\n    monospace;\n  background: var(--soft);\n  border-radius: 5px;\n  padding: 2px 4px;\n}\n.qb pre {\n  padding: 12px;\n  overflow: auto;\n}\n.qb pre code {\n  background: none;\n  padding: 0;\n}\n.qb-rich pre button {\n  float: right;\n  padding: 2px 8px;\n}\n.qb-added {\n  background: #16a34a26;\n}\n.qb-removed {\n  background: #ef444426;\n  text-decoration: line-through;\n}\n.qb-shots {\n  background: var(--soft);\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 12px;\n  font-size: 12px;\n  display: grid;\n  gap: 10px;\n  grid-template-columns: minmax(0, 1fr);\n}\n.qb-shots > :is(pre, .qb-rich, .qb-table-wrap) {\n  max-height: 38vh;\n  margin: 0;\n  background: var(--surface);\n}\n.qb-shots > .qb-rich {\n  padding: 10px;\n}\n.qb-shots .qb-table-wrap {\n  font-size: 13px;\n}\n.qb-shots table {\n  width: 100%;\n}\n.qb-shots td:not(.qb-number) {\n  min-width: 3.9em;\n}\n.qb-shots select {\n  width: 100%;\n}\n.qb .qb-rich a {\n  color: var(--accent);\n  text-decoration: underline;\n  white-space: normal;\n  overflow-wrap: anywhere;\n}\n.qb-shots .qb-row {\n  justify-content: space-between;\n}\n.qb-shots .qb-frame {\n  padding: 0;\n  border: 0;\n  cursor: zoom-in;\n}\n.qb-shots img {\n  width: 100%;\n  max-height: 45vh;\n  object-fit: contain;\n  display: block;\n}\n@container workspace (max-width:540px) {\n  .qb-usage {\n    padding: 6px 16px 6px 10px;\n  }\n  .qb-permission {\n    display: none;\n  }\n  .qb-usage > span:last-of-type {\n    margin-left: auto;\n  }\n  .qb-transcript {\n    padding: 12px 16px;\n  }\n  .qb .qb-composer {\n    width: calc(100% - 24px);\n    margin: 4px auto 12px;\n    padding: 8px;\n  }\n  .qb-user .qb-message-body {\n    max-width: 92%;\n  }\n  .qb-composer-tools small {\n    display: none;\n  }\n  .qb-composer-tools button {\n    margin-left: auto;\n  }\n  .qb .qb-home svg {\n    display: none;\n  }\n  .qb .qb-usage button:first-child {\n    max-width: 42%;\n  }\n}\n@media (hover: hover) {\n  .qb-message-tools {\n    opacity: 0;\n  }\n  .qb-message:hover .qb-message-tools,\n  .qb-message:focus-within .qb-message-tools {\n    opacity: 1;\n  }\n}\n.qb dialog img {\n  width: auto;\n  max-width: 100%;\n  max-height: 80vh;\n}\n";
 
   // src/ui/panels.css
-  var panels_default = ".qb :is(.qb-modal, .qb-schedule) fieldset {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n  min-inline-size: 0;\n  border: 0;\n  padding: 0;\n  flex: none;\n}\n.qb :is(.qb-modal, .qb-schedule) fieldset[disabled] {\n  opacity: 0.72;\n}\n.qb-approval,\n.qb-schedule,\n.qb-report-body {\n  padding: 16px 18px;\n  background: var(--soft);\n  border-radius: 12px;\n}\n.qb-approval,\n.qb-report,\n.qb-report-body {\n  display: flex;\n  flex-direction: column;\n  align-items: stretch;\n  gap: 9px;\n}\n.qb-approval {\n  background: color-mix(in srgb, #cf8925 9%, var(--surface));\n  border: 1px solid color-mix(in srgb, #cf8925 32%, var(--surface));\n}\n.qb-approval strong svg {\n  color: var(--amber);\n  margin-right: 4px;\n}\n.qb-approval pre {\n  white-space: pre-wrap;\n  max-height: 220px;\n  margin: 0;\n  background: var(--surface);\n}\n.qb-report {\n  padding: 16px 0;\n  border-top: 1px solid var(--rule);\n}\n.qb-report .qb-row .qb-quiet {\n  margin-left: auto;\n}\n.qb-report-body .qb-rich {\n  max-height: 50vh;\n}\n.qb-templates,\n.qb-choices {\n  display: grid;\n  gap: 8px;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));\n}\n.qb .qb-templates button {\n  justify-content: flex-start;\n  padding: 9px 10px;\n  gap: 8px;\n}\n.qb .qb-templates button[aria-pressed='true'] {\n  border-color: var(--accent);\n  color: var(--accent);\n  background: var(--tint);\n}\n.qb-resource,\n.qb-danger-zone {\n  font-size: 13px;\n  border-top: 1px solid var(--rule);\n  padding-top: 8px;\n}\n.qb-resource .qb-choices,\n.qb-danger-zone .qb-row {\n  margin-top: 10px;\n}\n.qb-choices label,\n.qb-switches label {\n  display: flex;\n  gap: 9px;\n  align-items: center;\n  cursor: pointer;\n  font-size: 13px;\n  min-height: 32px;\n}\n.qb-switches {\n  padding: 14px 16px;\n  background: var(--soft);\n  display: grid;\n  gap: 14px;\n  border-radius: 10px;\n}\n.qb-switches label {\n  align-items: flex-start;\n  font-weight: 550;\n}\n.qb-switches input {\n  margin-top: 2px;\n}\n.qb-switches small {\n  display: block;\n  font-weight: 400;\n  margin-top: 2px;\n}\n.qb-editor {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-height: 0;\n  flex: 1;\n}\n.qb-memory-filter .qb-search {\n  flex: 1;\n  min-width: 160px;\n}\n.qb-memory-filter select {\n  flex: 1.3;\n  min-width: 150px;\n}\n.qb-memory-matches {\n  max-height: 150px;\n  overflow: auto;\n}\n.qb-editor > div:first-child .qb-primary {\n  margin-left: auto;\n}\n.qb-memory-view {\n  padding: 18px;\n  min-height: 260px;\n  flex: 1;\n  border: 1px solid var(--line);\n  border-radius: 10px;\n}\n.qb-memory-view pre {\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n}\n.qb-editor textarea {\n  font-size: 14px;\n  line-height: 1.8;\n  padding: 16px;\n  min-height: 260px;\n  flex: 1;\n}\n.qb-page {\n  width: min(100%, 1080px);\n  align-self: center;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  padding: 26px 30px 40px;\n  gap: 18px;\n  min-height: min-content;\n  min-width: 0;\n}\n.qb-page-heading {\n  display: flex;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  align-items: center;\n}\n.qb-page-heading p,\n.qb-help {\n  color: var(--muted);\n  font-size: 13px;\n  line-height: 1.6;\n  margin: 5px 0 0;\n}\n.qb-page .qb-tabs {\n  border-bottom: 1px solid var(--line);\n  gap: 24px;\n}\n.qb .qb-page .qb-tabs button {\n  min-height: 38px;\n}\n.qb-page .qb-filter .qb-search {\n  flex: 1;\n  max-width: 345px;\n  min-width: min(100%, 190px);\n}\n.qb-filter small {\n  margin-left: auto;\n}\n.qb .qb-task-create {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  gap: 7px 10px;\n}\n.qb-task-create small {\n  grid-column: 1/-1;\n}\n.qb .qb-task-create .qb-quiet {\n  color: var(--accent);\n  padding: 1px 6px;\n  min-height: 22px;\n  font-size: 12px;\n}\n.qb-limits {\n  padding: 10px 14px;\n  border-radius: 10px;\n  background: var(--soft);\n  font-size: 13px;\n}\n.qb-limits summary small {\n  margin-left: 6px;\n}\n.qb-limits .qb-fields {\n  margin: 12px 0;\n}\n.qb-fields {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));\n  gap: 12px;\n}\n.qb :is(.qb-field, .qb-fields label) {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  font-size: 13px;\n  font-weight: 550;\n  min-width: 0;\n}\n.qb :is(.qb-field, .qb-fields label) :is(input, select, textarea, small) {\n  font-weight: 400;\n}\n.qb .qb-field textarea {\n  width: 100%;\n}\n.qb-task {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) 92px 110px 68px;\n  align-items: center;\n  gap: 14px;\n  border-bottom: 1px solid var(--rule);\n  padding: 4px 0;\n  min-height: 66px;\n}\n.qb .qb-task-link {\n  display: grid;\n  justify-content: stretch;\n  min-width: 0;\n  text-align: left;\n  border: none;\n  padding: 6px 0;\n  gap: 3px;\n  background: transparent;\n}\n.qb .qb-task-link strong {\n  font-size: 14px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.qb .qb-task-link small {\n  font-weight: 400;\n}\n.qb-task[data-current='true'] strong,\n.qb-task-actions [aria-pressed='true'] {\n  color: var(--accent);\n}\n.qb .qb-task-link:not(:disabled):hover {\n  background: transparent;\n  color: var(--accent);\n}\n.qb-cost {\n  font-size: 13px;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.qb-task-actions {\n  display: flex;\n  justify-content: flex-start;\n}\n@container workspace (max-width:660px) {\n  .qb-page-heading:has(> button) {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) auto;\n    gap: 4px 8px;\n  }\n  .qb-page-heading:has(> button) > div {\n    display: contents;\n  }\n  .qb-page-heading > button {\n    grid-column: 2;\n    grid-row: 1;\n  }\n  .qb-page-heading p {\n    grid-row: 2;\n    grid-column: 1/-1;\n    margin: 0;\n  }\n  .qb-page {\n    padding: 18px 16px 28px;\n    gap: 14px;\n  }\n  .qb .qb-page .qb-tabs {\n    gap: 16px;\n  }\n  .qb .qb-task {\n    grid-template-columns: minmax(0, 1fr) auto auto;\n    gap: 2px 8px;\n    padding: 6px 0;\n  }\n  .qb .qb-task-link {\n    grid-column: 1/3;\n  }\n  .qb-task-actions {\n    grid-column: 3;\n    grid-row: 1;\n    justify-content: flex-end;\n  }\n  .qb-task .qb-dot {\n    grid-column: 1;\n    grid-row: 2;\n  }\n  .qb-task .qb-cost {\n    grid-column: 2/4;\n    grid-row: 2;\n  }\n  .qb-page .qb-filter .qb-search {\n    max-width: none;\n    flex-basis: 100%;\n  }\n  .qb-filter small {\n    margin-left: 0;\n  }\n}\n";
+  var panels_default = ".qb :is(.qb-modal, .qb-schedule) fieldset {\n  display: flex;\n  flex-direction: column;\n  gap: 16px;\n  min-inline-size: 0;\n  border: 0;\n  padding: 0;\n  flex: none;\n}\n.qb :is(.qb-modal, .qb-schedule) fieldset[disabled] {\n  opacity: 0.72;\n}\n.qb-approval,\n.qb-schedule,\n.qb-report-body {\n  padding: 16px 18px;\n  background: var(--soft);\n  border-radius: 12px;\n}\n.qb-approval,\n.qb-report,\n.qb-report-body {\n  display: flex;\n  flex-direction: column;\n  align-items: stretch;\n  gap: 9px;\n}\n.qb-approval {\n  background: color-mix(in srgb, #cf8925 9%, var(--surface));\n  border: 1px solid color-mix(in srgb, #cf8925 32%, var(--surface));\n}\n.qb-approval strong svg {\n  color: var(--amber);\n  margin-right: 4px;\n}\n.qb-approval pre {\n  white-space: pre-wrap;\n  max-height: 220px;\n  margin: 0;\n  background: var(--surface);\n}\n.qb-report {\n  padding: 16px 0;\n  border-top: 1px solid var(--rule);\n}\n.qb-report .qb-row .qb-quiet {\n  margin-left: auto;\n}\n.qb-report-body .qb-rich {\n  max-height: 50vh;\n}\n.qb-templates,\n.qb-choices {\n  display: grid;\n  gap: 8px;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));\n}\n.qb .qb-templates button {\n  justify-content: flex-start;\n  padding: 9px 10px;\n  gap: 8px;\n}\n.qb .qb-templates button[aria-pressed='true'] {\n  border-color: var(--accent);\n  color: var(--accent);\n  background: var(--tint);\n}\n.qb-resource,\n.qb-danger-zone {\n  font-size: 13px;\n  border-top: 1px solid var(--rule);\n  padding-top: 8px;\n}\n.qb-resource .qb-choices,\n.qb-danger-zone .qb-row {\n  margin-top: 10px;\n}\n.qb-choices label,\n.qb-switches label {\n  display: flex;\n  gap: 9px;\n  align-items: center;\n  cursor: pointer;\n  font-size: 13px;\n  min-height: 32px;\n}\n.qb-switches {\n  padding: 14px 16px;\n  background: var(--soft);\n  display: grid;\n  gap: 14px;\n  border-radius: 10px;\n}\n.qb-switches label {\n  align-items: flex-start;\n  font-weight: 550;\n}\n.qb-switches input {\n  margin-top: 2px;\n}\n.qb-switches small {\n  display: block;\n  font-weight: 400;\n  margin-top: 2px;\n}\n.qb-editor {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-height: 0;\n  flex: 1;\n}\n.qb-memory-filter .qb-search {\n  flex: 1;\n  min-width: 160px;\n}\n.qb-memory-filter select {\n  flex: 1.3;\n  min-width: 150px;\n}\n.qb-memory-matches {\n  max-height: 150px;\n  overflow: auto;\n}\n.qb-editor > div:first-child .qb-primary {\n  margin-left: auto;\n}\n.qb-memory-view {\n  padding: 18px;\n  min-height: 260px;\n  flex: 1;\n  border: 1px solid var(--line);\n  border-radius: 10px;\n}\n.qb-memory-view pre {\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n}\n.qb-editor textarea {\n  font-size: 14px;\n  line-height: 1.8;\n  padding: 16px;\n  min-height: 300px;\n  flex: 1;\n}\n.qb-page {\n  width: min(100%, 1080px);\n  align-self: center;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  padding: 22px 26px 36px;\n  gap: 18px;\n  min-height: min-content;\n  min-width: 0;\n}\n@container workspace (max-width: 720px) {\n  .qb-page {\n    padding: 16px 16px 28px;\n  }\n}\n.qb-page-heading {\n  display: flex;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  align-items: center;\n}\n.qb-page-heading p,\n.qb-help {\n  color: var(--muted);\n  font-size: 13px;\n  line-height: 1.6;\n  margin: 5px 0 0;\n}\n.qb-page .qb-tabs {\n  border-bottom: 1px solid var(--line);\n  gap: 24px;\n}\n.qb .qb-page .qb-tabs button {\n  min-height: 38px;\n}\n.qb-page .qb-filter .qb-search {\n  flex: 1;\n  max-width: 345px;\n  min-width: min(100%, 190px);\n}\n.qb-filter small {\n  margin-left: auto;\n}\n.qb .qb-task-create {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  gap: 7px 10px;\n}\n.qb-task-create small {\n  grid-column: 1/-1;\n}\n.qb .qb-task-create .qb-quiet {\n  color: var(--accent);\n  padding: 1px 6px;\n  min-height: 22px;\n  font-size: 12px;\n}\n.qb-limits {\n  padding: 10px 14px;\n  border-radius: 10px;\n  background: var(--soft);\n  font-size: 13px;\n}\n.qb-limits summary small {\n  margin-left: 6px;\n}\n.qb-limits .qb-fields {\n  margin: 12px 0;\n}\n.qb-fields {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));\n  gap: 12px;\n}\n.qb :is(.qb-field, .qb-fields label) {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  font-size: 13px;\n  font-weight: 550;\n  min-width: 0;\n}\n.qb :is(.qb-field, .qb-fields label) :is(input, select, textarea, small) {\n  font-weight: 400;\n}\n.qb .qb-field textarea {\n  width: 100%;\n}\n.qb-task {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) 92px 110px 68px;\n  align-items: center;\n  gap: 14px;\n  border-bottom: 1px solid var(--rule);\n  padding: 4px 0;\n  min-height: 66px;\n}\n.qb .qb-task-link {\n  display: grid;\n  justify-content: stretch;\n  min-width: 0;\n  text-align: left;\n  border: none;\n  padding: 6px 0;\n  gap: 3px;\n  background: transparent;\n}\n.qb .qb-task-link strong {\n  font-size: 14px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.qb .qb-task-link small {\n  font-weight: 400;\n}\n.qb-task[data-current='true'] strong,\n.qb-task-actions [aria-pressed='true'] {\n  color: var(--accent);\n}\n.qb .qb-task-link:not(:disabled):hover {\n  background: transparent;\n  color: var(--accent);\n}\n.qb-cost {\n  font-size: 13px;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n  white-space: nowrap;\n}\n.qb-task-actions {\n  display: flex;\n  justify-content: flex-start;\n}\n@container workspace (max-width:660px) {\n  .qb-page-heading:has(> button) {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) auto;\n    gap: 4px 8px;\n  }\n  .qb-page-heading:has(> button) > div {\n    display: contents;\n  }\n  .qb-page-heading > button {\n    grid-column: 2;\n    grid-row: 1;\n  }\n  .qb-page-heading p {\n    grid-row: 2;\n    grid-column: 1/-1;\n    margin: 0;\n  }\n  .qb-page {\n    padding: 18px 16px 28px;\n    gap: 14px;\n  }\n  .qb .qb-page .qb-tabs {\n    gap: 16px;\n  }\n  .qb .qb-task {\n    grid-template-columns: minmax(0, 1fr) auto auto;\n    gap: 2px 8px;\n    padding: 6px 0;\n  }\n  .qb .qb-task-link {\n    grid-column: 1/3;\n  }\n  .qb-task-actions {\n    grid-column: 3;\n    grid-row: 1;\n    justify-content: flex-end;\n  }\n  .qb-task .qb-dot {\n    grid-column: 1;\n    grid-row: 2;\n  }\n  .qb-task .qb-cost {\n    grid-column: 2/4;\n    grid-row: 2;\n  }\n  .qb-page .qb-filter .qb-search {\n    max-width: none;\n    flex-basis: 100%;\n  }\n  .qb-filter small {\n    margin-left: 0;\n  }\n}\n";
 
   // src/ui/api.js
   var API_BASE = "/api/qoder-bots";
@@ -940,8 +940,13 @@
     if (local === "running") return local;
     return remote || local;
   }
-  function connectionLabel(dash, bot, view, error2, sending) {
-    if (error2) return /401|token_invalid|invalid pt-token/i.test(error2) ? "\u51ED\u8BC1\u5931\u6548" : "\u540C\u6B65\u5931\u8D25";
+  var AUTH_ERROR_RE = /\b(?:401|403)\b|unauthorized|authentication_error|token_invalid|token is not active|invalid pt-token|bad token/i;
+  function isAuthError(error2) {
+    return typeof error2 === "string" && AUTH_ERROR_RE.test(error2);
+  }
+  function connectionLabel(dash, bot, view, error2, sending, online = true) {
+    if (!online) return "\u7F51\u7EDC\u5DF2\u65AD\u5F00";
+    if (error2) return isAuthError(error2) ? "\u51ED\u8BC1\u5931\u6548" : "\u540C\u6B65\u5931\u8D25";
     if (!dash) return "\u8FDE\u63A5\u4E2D";
     if (!dash.configured || view?.configured === false) return "\u672A\u914D\u7F6E\u51ED\u8BC1";
     if (!bot) return "\u672A\u9009\u62E9 Bot";
@@ -958,6 +963,11 @@
     if (!view.remoteSession) return view.environment ? "\u5C1A\u672A\u542F\u52A8" : "\u672A\u7ED1\u5B9A";
     if (view.warnings?.length) return "\u4FE1\u606F\u4E0D\u5B8C\u6574";
     return view.remoteSession.status === "idle" ? "\u7A7A\u95F2" : "\u72B6\u6001\u672A\u77E5";
+  }
+  function connectionTone(dash, view, status, error2, online = true) {
+    if (!online || error2) return "failed";
+    if (!dash || !dash.configured || view?.configured === false) return "offline";
+    return status || "idle";
   }
   function rosterSummary(bot, live, view, label) {
     const others = live.filter(
@@ -986,12 +996,36 @@
   }
 
   // src/ui/confirm.js
+  function trapDialogTab(el, e) {
+    if (!el || e.defaultPrevented || e.key !== "Tab") return;
+    const tabbable = [
+      ...el.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      )
+    ].filter((node) => node.getClientRects().length > 0);
+    if (!tabbable.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = tabbable[0];
+    const last = tabbable[tabbable.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !el.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !el.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
   function confirmAction(title, message, action = "\u786E\u8BA4") {
     return new Promise((resolve) => {
       const dialog = document.createElement("dialog");
       dialog.className = "qb-confirm";
       dialog.setAttribute("data-window-drag-exclude", "");
       dialog.setAttribute("aria-label", title);
+      dialog.addEventListener("keydown", (e) => trapDialogTab(dialog, e));
       const heading2 = document.createElement("strong");
       heading2.textContent = title;
       const description = document.createElement("p");
@@ -1062,7 +1096,7 @@
         children
       );
     }
-    function Dialog({ title, children, onClose, busy = false, className = "", Portal, ...props }) {
+    function Dialog({ title, children, onClose, busy = false, className = "", Portal, onKeyDown, ...props }) {
       const ref = React.useRef(null), heading2 = React.useId();
       React.useLayoutEffect(() => {
         const el = ref.current;
@@ -1070,6 +1104,10 @@
         el.querySelector("[data-initial]")?.focus();
         return () => el.close();
       }, []);
+      const trapTab = (e) => {
+        onKeyDown?.(e);
+        trapDialogTab(ref.current, e);
+      };
       const dialog = /* @__PURE__ */ React.createElement(
         "dialog",
         {
@@ -1077,6 +1115,7 @@
           "data-window-drag-exclude": "",
           "aria-labelledby": heading2,
           className: "qb-modal " + className,
+          onKeyDown: trapTab,
           onCancel: (e) => {
             e.preventDefault();
             if (!busy) onClose();
@@ -1167,7 +1206,101 @@
         "\u5F00\u901A\u4E91\u7535\u8111"
       )));
     }
-    return { Icon, Action, Dialog, Notice, Blank, SearchBox, Environment };
+    function AuthDialog({ Portal, baseURL, refresh, notify, onClose }) {
+      const INTL = "https://api.qoder.com/api/v1/cloud";
+      const CN = "https://api.qoder.com.cn/api/v1/cloud";
+      const initialURL = baseURL || INTL;
+      const initialPreset = initialURL === CN ? CN : initialURL === INTL ? INTL : "custom";
+      const [preset, setPreset] = React.useState(initialPreset);
+      const [customURL, setCustomURL] = React.useState(initialPreset === "custom" ? initialURL : "");
+      const [token, setToken] = React.useState("");
+      const [busy, setBusy] = React.useState(false);
+      const [error2, setError] = React.useState("");
+      const submit = async (e) => {
+        e.preventDefault();
+        const cleanToken = token.trim();
+        const targetURL = preset === "custom" ? customURL.trim() : preset;
+        if (!cleanToken || busy) return;
+        setBusy(true);
+        setError("");
+        try {
+          const res = await apiAction("configureAuth", {
+            token: cleanToken,
+            baseURL: targetURL || void 0,
+            autoDetectRegion: preset !== "custom"
+          });
+          await refresh();
+          onClose();
+          const station = res.baseURL?.includes("qoder.com.cn") ? "\u4E2D\u56FD\u7AD9" : "\u56FD\u9645\u7AD9";
+          notify("ok", `\u5DF2\u8FDE\u63A5 Qoder Cloud\uFF08${station}\uFF09${res.persisted ? "\uFF0C\u51ED\u8BC1\u5DF2\u5B89\u5168\u4FDD\u5B58" : ""}`);
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+      return /* @__PURE__ */ React.createElement(
+        Dialog,
+        {
+          Portal,
+          title: "\u914D\u7F6E Qoder Cloud \u8BBF\u95EE\u51ED\u8BC1",
+          "data-testid": "qoder-auth-modal",
+          onClose,
+          busy
+        },
+        /* @__PURE__ */ React.createElement("form", { onSubmit: submit }, /* @__PURE__ */ React.createElement("div", { className: "qb-modal-body" }, /* @__PURE__ */ React.createElement("fieldset", { disabled: busy }, /* @__PURE__ */ React.createElement("p", { className: "qb-help" }, "\u5728 Qoder \u63A7\u5236\u53F0\u521B\u5EFA Personal Access Token\uFF08\u4EE5 ", /* @__PURE__ */ React.createElement("code", null, "pt-"), " \u5F00\u5934\uFF09\u540E\u7C98\u8D34\u5373\u53EF\u76F4\u8FDE\uFF0C\u65E0\u9700\u624B\u52A8\u4FEE\u6539\u914D\u7F6E\u6587\u4EF6\u6216\u91CD\u542F\u670D\u52A1\u3002"), /* @__PURE__ */ React.createElement("label", { className: "qb-field" }, "\u670D\u52A1\u7AD9\u70B9", /* @__PURE__ */ React.createElement(
+          "select",
+          {
+            "aria-label": "\u670D\u52A1\u7AD9\u70B9",
+            value: preset,
+            onChange: (e) => {
+              setError("");
+              setPreset(e.target.value);
+            }
+          },
+          /* @__PURE__ */ React.createElement("option", { value: INTL }, "\u56FD\u9645\u7AD9 \xB7 qoder.com\uFF08\u81EA\u52A8\u8BC6\u522B\u4E2D\u56FD\u7AD9\uFF09"),
+          /* @__PURE__ */ React.createElement("option", { value: CN }, "\u4E2D\u56FD\u7AD9 \xB7 qoder.com.cn\uFF08\u81EA\u52A8\u8BC6\u522B\u56FD\u9645\u7AD9\uFF09"),
+          /* @__PURE__ */ React.createElement("option", { value: "custom" }, "\u81EA\u5B9A\u4E49\u7F51\u5173\u5730\u5740")
+        )), preset === "custom" && /* @__PURE__ */ React.createElement("label", { className: "qb-field" }, "\u81EA\u5B9A\u4E49\u7F51\u5173 URL", /* @__PURE__ */ React.createElement(
+          "input",
+          {
+            type: "url",
+            required: true,
+            value: customURL,
+            onChange: (e) => {
+              setError("");
+              setCustomURL(e.target.value);
+            },
+            placeholder: "https://api.qoder.com/api/v1/cloud"
+          }
+        )), /* @__PURE__ */ React.createElement("label", { className: "qb-field" }, "Personal Access Token", /* @__PURE__ */ React.createElement(
+          "input",
+          {
+            "data-initial": "",
+            "data-testid": "qoder-auth-pat-input",
+            type: "password",
+            autoComplete: "off",
+            required: true,
+            value: token,
+            onChange: (e) => {
+              setError("");
+              setToken(e.target.value);
+            },
+            placeholder: "\u7C98\u8D34 pt-... \u8BBF\u95EE\u4EE4\u724C"
+          }
+        )))), error2 && /* @__PURE__ */ React.createElement(Notice, { error: true, "data-testid": "qoder-auth-error" }, error2), /* @__PURE__ */ React.createElement("footer", null, /* @__PURE__ */ React.createElement("button", { type: "button", disabled: busy, onClick: onClose }, "\u53D6\u6D88"), /* @__PURE__ */ React.createElement(
+          "button",
+          {
+            type: "submit",
+            className: "qb-primary",
+            "data-testid": "qoder-submit-auth",
+            disabled: busy || !token.trim() || preset === "custom" && !customURL.trim()
+          },
+          busy ? "\u6B63\u5728\u9A8C\u8BC1\u2026" : "\u9A8C\u8BC1\u5E76\u8FDE\u63A5"
+        )))
+      );
+    }
+    return { Icon, Action, Dialog, Notice, Blank, SearchBox, Environment, AuthDialog };
   }
 
   // src/ui/workbench.js
@@ -1427,6 +1560,7 @@
           { id: "create", title: "\u65B0\u5EFA Bot", icon: "Bot", group: "\u64CD\u4F5C", run: () => show("create") },
           { id: "env", title: "\u9009\u62E9\u4E91\u7535\u8111", icon: "Cloud", group: "\u64CD\u4F5C", run: () => show("env") }
         ] : [],
+        { id: "auth", title: "\u914D\u7F6E Qoder Cloud \u51ED\u8BC1", icon: "KeyRound", group: "\u64CD\u4F5C", run: () => show("auth") },
         ...bots.map((b2) => ({ id: b2.id, title: b2.name, icon: botIcon(b2), group: "Bot", run: () => choose(b2) })),
         ...items.map((t) => ({
           id: t.id,
@@ -7257,6 +7391,7 @@
     dialog.className = "qb-wide";
     dialog.setAttribute("data-window-drag-exclude", "");
     dialog.setAttribute("aria-label", "\u8868\u683C\u9884\u89C8");
+    dialog.addEventListener("keydown", (e) => trapDialogTab(dialog, e));
     const close = document.createElement("button");
     close.textContent = "\u5173\u95ED";
     close.onclick = () => dialog.close();
@@ -7484,12 +7619,21 @@
     Read: "\u8BFB\u53D6\u6587\u4EF6",
     Write: "\u5199\u5165\u6587\u4EF6",
     Edit: "\u7F16\u8F91\u6587\u4EF6",
-    DeliverArtifacts: "\u4EA4\u4ED8\u6587\u4EF6"
+    Glob: "\u67E5\u627E\u6587\u4EF6",
+    Grep: "\u68C0\u7D22\u5185\u5BB9",
+    WebFetch: "\u8BBF\u95EE\u7F51\u9875",
+    WebSearch: "\u641C\u7D22\u7F51\u9875",
+    TodoWrite: "\u66F4\u65B0\u6E05\u5355",
+    DeliverArtifacts: "\u4EA4\u4ED8\u6587\u4EF6",
+    create_agent: "\u5524\u9192\u534F\u4F5C\u6210\u5458",
+    send_message: "\u53D1\u9001\u534F\u4F5C\u6D88\u606F",
+    wait_agent: "\u7B49\u5F85\u6210\u5458\u56DE\u590D",
+    close_agent: "\u7ED3\u675F\u6210\u5458\u4EFB\u52A1"
   };
   function stepTitle(step) {
     const name = step.title?.split("/").at(-1);
     if (Object.hasOwn(titles, name)) return titles[name];
-    return step.title?.replace(/^[^ ]+ Worker (?=子线程)/, "").replace(/^[^ ]+ 交付产物: /, "\u5DF2\u4EA4\u4ED8 \xB7 ");
+    return step.title?.replace(/^[^ ]+\s*派生 Worker 子智能体:\s*/, "\u6D3E\u53D1\u6210\u5458 \xB7 ").replace(/^[^ ]+\s*委派(?:子)?任务\s*→\s*/, "\u5206\u6D3E\u4EFB\u52A1 \u2192 ").replace(/^[^ ]+\s*收到 Worker 汇报\s*←\s*/, "\u6536\u5230\u6C47\u62A5 \u2190 ").replace(/^[^ ]+ Worker (?=子线程)/, "").replace(/^[^ ]+ 交付产物: /, "\u5DF2\u4EA4\u4ED8 \xB7 ");
   }
   function conversationComponents(React) {
     function ActivityList({ activities, formatTime }) {
@@ -8235,11 +8379,19 @@
       return /* @__PURE__ */ React.createElement("details", { onToggle: (e) => setOpen(e.currentTarget.open) }, /* @__PURE__ */ React.createElement("summary", null, new Date(version.time).toLocaleString(), " \xB7 ", version.session || version.source || "\u6765\u6E90\u672A\u77E5"), error2 ? /* @__PURE__ */ React.createElement("button", { type: "button", onClick: retry }, "\u7248\u672C\u6B63\u6587\u52A0\u8F7D\u5931\u8D25\uFF0C\u91CD\u8BD5") : needsContent && !detail ? /* @__PURE__ */ React.createElement("p", { role: "status" }, "\u6B63\u5728\u8BFB\u53D6\u7248\u672C\u6B63\u6587\u2026") : content == null ? /* @__PURE__ */ React.createElement("p", null, "\u6B64\u7248\u672C\u5185\u5BB9\u4E0D\u53EF\u7528") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("pre", null, content || "\uFF08\u7A7A\u6587\u4EF6\uFF09"), /* @__PURE__ */ React.createElement("button", { type: "button", disabled: saving, onClick: () => load(content) }, "\u8F7D\u5165\u4E3A\u8349\u7A3F")));
     }
     function Editor({ bot, store, entry, saved, notify, saving, setSaving }) {
+      const mounted = React.useRef(true);
+      React.useEffect(() => {
+        mounted.current = true;
+        return () => {
+          mounted.current = false;
+        };
+      }, []);
       const fresh = !entry;
       const key = "memory." + bot.id + "." + store + "." + (entry?.id || "new");
       const [path, setPath] = useDraft(key + ".path", entry?.path || "");
+      const entryKey = entry?.id ? (store || "") + ":" + entry.id : null;
       const [detail, reload, error2] = usePolling(
-        entry?.id,
+        entryKey,
         async (signal) => entry.content != null ? entry : (await api("readMemory", { memoryStoreId: store, memoryId: entry.id }, signal)).entry,
         () => 0
       );
@@ -8248,7 +8400,7 @@
       const [version, setVersion] = useDraft(key + ".version");
       const [showVersions, toggleVersions] = React.useState(false);
       const [history, fetchHistory, historyError] = usePolling(
-        showVersions && entry?.id,
+        showVersions && entryKey,
         (signal) => api("memoryVersions", { memoryStoreId: store, memoryId: entry.id }, signal),
         () => 0
       );
@@ -8271,10 +8423,12 @@
       const conflict = !!(base2 && head && base2 !== head || version && detail?.version != null && Number(version) !== detail.version);
       const save = async () => {
         if (saving || !path.trim() || !dirty || conflict) return;
+        const targetBotId = bot.id;
+        const targetPath = path.trim().replace(/^\/+/, "");
         setSaving(true);
         try {
           await api("writeMemory", {
-            botId: bot.id,
+            botId: targetBotId,
             path,
             content: value,
             createOnly: fresh,
@@ -8284,7 +8438,7 @@
           });
           clear();
           setPath(null);
-          await saved(path.trim().replace(/^\/+/, ""));
+          if (mounted.current) await saved(targetPath);
           notify("ok", "\u8BB0\u5FC6\u5DF2\u4FDD\u5B58");
         } catch (err) {
           notify("err", err.message);
@@ -8402,7 +8556,7 @@
                   expectedHash: head
                 });
                 clear();
-                await saved(null);
+                if (mounted.current) await saved(null);
                 notify("ok", "\u5DF2\u5220\u9664 " + path);
               } catch (err) {
                 notify("err", err.message);
@@ -8416,6 +8570,13 @@
       );
     }
     return function Memory({ bot, notify, refresh }) {
+      const mounted = React.useRef(true);
+      React.useEffect(() => {
+        mounted.current = true;
+        return () => {
+          mounted.current = false;
+        };
+      }, []);
       const [busy, setBusy, waiting] = ui.usePending("memory." + bot.id);
       const [data, reload, error2] = usePolling(
         waiting ? null : bot.id,
@@ -8429,6 +8590,7 @@
         setBusy(true);
         try {
           const res = await api(action, { botId: bot.id, ...options });
+          if (!mounted.current) return;
           if (action === "previewDream") {
             setPreview({ ...res, paths: res.changes.map((c) => c.path) });
             return;
@@ -8448,7 +8610,7 @@
       const list2 = data.entries || [];
       const file = selected === "" ? void 0 : list2.find((i) => i.path === selected) || list2[0];
       const matches = list2.filter((i) => i.path.toLowerCase().includes(query.trim().toLowerCase()));
-      return /* @__PURE__ */ React.createElement("div", { className: "qb-page" }, /* @__PURE__ */ React.createElement("header", { className: "qb-page-heading" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", null, "\u957F\u671F\u8BB0\u5FC6"), /* @__PURE__ */ React.createElement("p", null, bot.name, " \xB7 ", list2.length, " \u4E2A\u6587\u4EF6")), /* @__PURE__ */ React.createElement("div", { className: "qb-row" }, /* @__PURE__ */ React.createElement(Action, { label: "\u5237\u65B0\u8BB0\u5FC6\u5E93", icon: "RefreshCw", disabled: busy, onClick: reload }), /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement("div", { className: "qb-page" }, /* @__PURE__ */ React.createElement("header", { className: "qb-page-heading" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h2", null, "\u957F\u671F\u8BB0\u5FC6"), /* @__PURE__ */ React.createElement("p", null, bot.name, " \xB7 ", list2.length, " \u4E2A\u6587\u4EF6 \xB7 \u8DE8\u4EFB\u52A1\u6301\u4E45\u8BB0\u4F4F\u504F\u597D\u4E0E\u4E0A\u4E0B\u6587\uFF1B\u70B9\u51FB\u300C\u6574\u7406\u8BB0\u5FC6\u300D\u53EF\u81EA\u52A8\u4ECE\u8FD1\u671F\u4F1A\u8BDD\u63D0\u70BC\u8981\u70B9")), /* @__PURE__ */ React.createElement("div", { className: "qb-row" }, /* @__PURE__ */ React.createElement(Action, { label: "\u5237\u65B0\u8BB0\u5FC6\u5E93", icon: "RefreshCw", disabled: busy, onClick: reload }), /* @__PURE__ */ React.createElement(
         "button",
         {
           disabled: busy || !data.store,
@@ -8466,7 +8628,7 @@
           }
         },
         "\u56DE\u6EDA\u5FEB\u7167"
-      ))), preview && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", null, "\u6765\u6E90 \xB7 Dream ", preview.id, "\uFF0C\u6838\u5BF9\u540E\u518D\u5E94\u7528\u3002\u672A\u4FDD\u5B58\u8349\u7A3F\u4FDD\u7559\u5728\u539F\u5E93\u3002"), preview.changes.map((c) => /* @__PURE__ */ React.createElement("details", { key: c.path }, /* @__PURE__ */ React.createElement("summary", null, /* @__PURE__ */ React.createElement(
+      ))), preview && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("p", null, "\u8BB0\u5FC6\u6574\u7406\u9884\u89C8\uFF08\u5FEB\u7167 ", preview.id, "\uFF09\xB7 \u52FE\u9009\u8981\u91C7\u7EB3\u7684\u53D8\u66F4\u540E\u5E94\u7528\uFF0C\u672A\u4FDD\u5B58\u8349\u7A3F\u4FDD\u7559\u5728\u539F\u5E93\u3002"), preview.changes.map((c) => /* @__PURE__ */ React.createElement("details", { key: c.path }, /* @__PURE__ */ React.createElement("summary", null, /* @__PURE__ */ React.createElement(
         "input",
         {
           type: "checkbox",
@@ -8530,7 +8692,7 @@
       )) : /* @__PURE__ */ React.createElement("small", null, "\u6CA1\u6709\u5339\u914D\u7684\u6587\u4EF6")), /* @__PURE__ */ React.createElement(
         Editor,
         {
-          key: (data.store?.id || "") + (file?.id || "new") + (file?.content_sha256 || file?.version || ""),
+          key: bot.id + ":" + (data.store?.id || "") + ":" + (file?.id || "new") + ":" + (file?.content_sha256 || file?.version || ""),
           bot,
           store: data.store?.id,
           entry: file,
@@ -9317,7 +9479,7 @@
       const destructive = async (reset) => {
         if (busy || !await confirmAction(
           reset ? "\u91CD\u7F6E\u4E3B\u4EFB\u52A1\uFF1F" : "\u5F52\u6863 " + original.name + "\uFF1F",
-          reset ? "\u5F53\u524D\u4E3B\u4F1A\u8BDD\u5C06\u88AB\u5F52\u6863\uFF0C\u672A\u4FDD\u5B58\u7684\u5DE5\u4F5C\u53EF\u80FD\u4E22\u5931\u3002\u4FDD\u7559\u72EC\u7ACB\u4EFB\u52A1\u548C\u957F\u671F\u8BB0\u5FC6\u3002" : "\u5F52\u6863\u540E\u6B64 Bot \u5C06\u4ECE\u5217\u8868\u79FB\u9664\u3002\u8BF7\u5148\u68C0\u67E5\u5173\u8054\u7684\u5B9A\u65F6\u4EFB\u52A1\u3002",
+          reset ? "\u5F53\u524D\u4E3B\u4F1A\u8BDD\u5C06\u88AB\u5F52\u6863\uFF0C\u672A\u4FDD\u5B58\u7684\u5DE5\u4F5C\u53EF\u80FD\u4E22\u5931\uFF1B\u72EC\u7ACB\u4EFB\u52A1\u548C\u957F\u671F\u8BB0\u5FC6\u4E0D\u53D7\u5F71\u54CD\u3002\u91CD\u7F6E\u540E\u65B0\u5F00\u542F\u7684\u4E3B\u4EFB\u52A1\u5C06\u6309\u5B9E\u9645\u8FD0\u884C\u6D88\u8017 Qoder Credits\u3002" : "\u5F52\u6863\u540E\u6B64 Bot \u5C06\u4ECE\u5DE5\u4F5C\u53F0\u5217\u8868\u79FB\u9664\uFF0C\u5173\u8054\u7684\u4E91\u7AEF\u8D44\u6E90\u505C\u6B62\u7EE7\u7EED\u6D3E\u53D1\u65B0\u4EFB\u52A1\u3002\u8BF7\u5148\u68C0\u67E5\u5173\u8054\u7684\u5B9A\u65F6\u4EFB\u52A1\u3002",
           reset ? "\u91CD\u7F6E\u4E3B\u4EFB\u52A1" : "\u5F52\u6863 Bot"
         ))
           return;
@@ -9384,7 +9546,7 @@
             onChange: (e) => change("description", e.target.value),
             placeholder: editing || team ? "\u63CF\u8FF0\u5206\u5DE5\u6216\u7528\u9014\uFF08\u53EF\u9009\uFF09" : template?.description
           }
-        )), team ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "qb-help" }, "\u9009\u62E9\u5DF2\u6709 Bot\uFF0C\u6216\u901A\u8FC7\u6A21\u677F\u65B0\u5EFA\u6210\u5458\u3002\u534F\u4F5C\u7EC4\u4F1A\u5C06\u4EFB\u52A1\u5206\u53D1\u7ED9\u9009\u4E2D\u7684\u6210\u5458\u3002"), /* @__PURE__ */ React.createElement(
+        )), team ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("p", { className: "qb-help" }, "\u534F\u4F5C\u7EC4\u7531\u4E00\u540D\u300C\u7EDF\u7B79\u8D1F\u8D23\u4EBA\u300D\u81EA\u52A8\u62C6\u89E3\u76EE\u6807\u3001\u5E76\u884C\u5206\u6D3E\u7ED9\u6240\u9009\u6210\u5458\u6267\u884C\u5E76\u6C47\u603B\u7ED3\u8BBA\u3002\u9002\u5408\u300C\u4EE3\u7801\u8BC4\u5BA1 + \u5B89\u5168\u68C0\u67E5\u300D\u300C\u591A\u6E90\u68C0\u7D22 + \u62A5\u544A\u64B0\u5199\u300D\u7B49\u590D\u5408\u4EFB\u52A1\u3002"), /* @__PURE__ */ React.createElement(
           ResourceList,
           {
             title: "\u5DF2\u6709 Bot",
@@ -9569,12 +9731,31 @@
             if (!controller.signal.aborted) fail("large");
             return;
           }
-          const data = await res.blob();
-          if (data.size > maxBytes) {
-            if (!controller.signal.aborted) fail("large");
-            return;
+          let content;
+          if (res.body?.getReader) {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let bytes = 0;
+            for (; ; ) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              bytes += value.byteLength;
+              if (bytes > maxBytes) {
+                await reader.cancel();
+                if (!controller.signal.aborted) fail("large");
+                return;
+              }
+              chunks.push(value);
+            }
+            content = await new Blob(chunks).text();
+          } else {
+            const data = await res.blob();
+            if (data.size > maxBytes) {
+              if (!controller.signal.aborted) fail("large");
+              return;
+            }
+            content = await data.text();
           }
-          const content = await data.text();
           if (!controller.signal.aborted) setText(content);
         })().catch(() => {
           if (!controller.signal.aborted) fail(true);
@@ -9611,7 +9792,17 @@
               onError: () => fail(true)
             }
           )
-        ), /* @__PURE__ */ React.createElement("dialog", { ref: dialog, "data-window-drag-exclude": "", "aria-label": "\u56FE\u7247\u9884\u89C8" }, /* @__PURE__ */ React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialog.current.close() }, "\u5173\u95ED"), /* @__PURE__ */ React.createElement("img", { alt: item.filename, src })));
+        ), /* @__PURE__ */ React.createElement(
+          "dialog",
+          {
+            ref: dialog,
+            "data-window-drag-exclude": "",
+            "aria-label": "\u56FE\u7247\u9884\u89C8",
+            onKeyDown: (e) => trapDialogTab(dialog.current, e)
+          },
+          /* @__PURE__ */ React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialog.current.close() }, "\u5173\u95ED"),
+          /* @__PURE__ */ React.createElement("img", { alt: item.filename, src })
+        ));
       if (kind === "download" || large)
         return /* @__PURE__ */ React.createElement("small", null, large ? "\u6587\u4EF6\u8D85\u8FC7 1 MB\uFF0C" : "\u6B64\u683C\u5F0F\u6682\u4E0D\u652F\u6301\u9884\u89C8\uFF0C", "\u8BF7\u4E0B\u8F7D\u67E5\u770B\u3002");
       if (text2 === null) return /* @__PURE__ */ React.createElement("small", { role: "status" }, "\u8BFB\u53D6\u6587\u4EF6\u4E2D\u2026");
@@ -9703,7 +9894,7 @@
       );
       const url = workspace?.takeoverUrl;
       const matches = (...values) => values.some((v2) => v2?.toLowerCase().includes(query.toLowerCase().trim()));
-      const filtered = events.filter((e) => matches(e.title, e.detail)), artifacts = files.filter((a) => matches(a.filename));
+      const filtered = events.filter((e) => matches(e.title, e.detail)), filteredThreads = threads.filter((t) => matches(t.agent?.name, t.id, t.task, t.result)), artifacts = files.filter((a) => matches(a.filename));
       return /* @__PURE__ */ React.createElement(
         "aside",
         {
@@ -9754,16 +9945,29 @@
           total,
           ")"
         ))),
-        (tab === "events" && events.length > 10 || tab === "artifacts" && files.length > 5 || query) && /* @__PURE__ */ React.createElement(
+        (tab === "events" && events.length > 10 || tab === "workers" && threads.length > 3 || tab === "artifacts" && files.length > 5 || query) && /* @__PURE__ */ React.createElement(
           SearchBox,
           {
-            label: tab === "events" ? "\u67E5\u627E\u4E8B\u4EF6\u6216\u5DE5\u5177\u53C2\u6570" : "\u67E5\u627E\u4EA7\u7269",
+            label: tab === "events" ? "\u67E5\u627E\u4E8B\u4EF6\u6216\u5DE5\u5177\u53C2\u6570" : tab === "workers" ? "\u67E5\u627E\u534F\u4F5C\u6210\u5458\u3001\u4EFB\u52A1\u6216\u7ED3\u679C" : "\u67E5\u627E\u4EA7\u7269",
             value: query,
             onChange: search
           }
         ),
         tab === "events" && (query && !filtered.length ? /* @__PURE__ */ React.createElement("small", null, "\u6CA1\u6709\u5339\u914D\u7684\u4E8B\u4EF6") : /* @__PURE__ */ React.createElement(ActivityList, { activities: filtered, formatTime: formatTimeAgo })),
-        tab === "workers" && (threads.length ? threads.map((t) => /* @__PURE__ */ React.createElement("div", { key: t.id, className: "qb-between" }, /* @__PURE__ */ React.createElement("span", null, t.agent?.name || "\u5B50\u7EBF\u7A0B", /* @__PURE__ */ React.createElement("small", null, " \xB7 ", t.id.slice(-6))), /* @__PURE__ */ React.createElement("span", { className: "qb-dot", "data-state": t.status }, statusText[t.status] || t.status || "\u72B6\u6001\u672A\u77E5"))) : /* @__PURE__ */ React.createElement(Blank, { icon: "Users", title: "\u6682\u65E0\u5B50\u7EBF\u7A0B" }, "Bot \u5206\u6D3E\u7684\u5B50\u4EFB\u52A1\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002")),
+        tab === "workers" && (threads.length ? query && !filteredThreads.length ? /* @__PURE__ */ React.createElement("small", null, "\u6CA1\u6709\u5339\u914D\u7684\u6210\u5458\u8BB0\u5F55") : /* @__PURE__ */ React.createElement("div", { className: "qb-workers" }, filteredThreads.map((t) => {
+          const preview = (t.result || t.task || "").replace(/[*_`#>]+/g, "").replace(/\s+/g, " ").trim();
+          return /* @__PURE__ */ React.createElement(
+            "details",
+            {
+              key: t.id,
+              className: "qb-worker",
+              "data-testid": "qoder-worker-card-" + t.id,
+              open: threads.length <= 3 || t.status === "running" || void 0
+            },
+            /* @__PURE__ */ React.createElement("summary", null, /* @__PURE__ */ React.createElement("span", { className: "qb-worker-head" }, /* @__PURE__ */ React.createElement("strong", null, t.agent?.name || "\u534F\u4F5C\u6210\u5458"), /* @__PURE__ */ React.createElement("small", null, "\xB7 ", t.id.slice(-6)), /* @__PURE__ */ React.createElement("span", { className: "qb-dot", "data-state": t.status }, statusText[t.status] || t.status || "\u72B6\u6001\u672A\u77E5")), preview && /* @__PURE__ */ React.createElement("small", { className: "qb-worker-preview" }, t.result ? "\u7ED3\u679C \xB7 " : "\u4EFB\u52A1 \xB7 ", preview.length > 120 ? preview.slice(0, 117) + "\u2026" : preview)),
+            /* @__PURE__ */ React.createElement("div", { className: "qb-worker-body" }, /* @__PURE__ */ React.createElement("div", { className: "qb-worker-section" }, /* @__PURE__ */ React.createElement("small", null, "\u5206\u6D3E\u4EFB\u52A1"), /* @__PURE__ */ React.createElement("p", null, t.task || "\u5C1A\u672A\u8BB0\u5F55\u5206\u6D3E\u6307\u4EE4")), /* @__PURE__ */ React.createElement("div", { className: "qb-worker-section" }, /* @__PURE__ */ React.createElement("small", null, "\u6267\u884C\u7ED3\u679C"), t.result ? /* @__PURE__ */ React.createElement(RichText, { text: t.result }) : /* @__PURE__ */ React.createElement("p", { className: "qb-muted" }, t.status === "running" ? "\u6210\u5458\u6B63\u5728\u5E76\u884C\u6267\u884C\u4E2D\uFF0C\u5B8C\u6210\u540E\u5C06\u81EA\u52A8\u5728\u6B64\u6C47\u603B\u7ED3\u679C\u2026" : "\u6682\u65E0\u6C47\u62A5\u5185\u5BB9")))
+          );
+        })) : /* @__PURE__ */ React.createElement(Blank, { icon: "Users", title: "\u6682\u65E0\u534F\u4F5C\u5B50\u7EBF\u7A0B" }, "\u5F53\u534F\u4F5C\u7EC4\u6216 Bot \u62C6\u89E3\u76EE\u6807\u5E76\u5E76\u884C\u5206\u6D3E\u7ED9\u7EC4\u5185\u6210\u5458\u65F6\uFF0C\u5404\u6210\u5458\u7684\u5177\u4F53\u4EFB\u52A1\u4E0E\u6267\u884C\u7ED3\u679C\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002")),
         tab === "artifacts" && /* @__PURE__ */ React.createElement("div", { className: "qb-files" }, !artifacts.length && /* @__PURE__ */ React.createElement("small", null, query ? "\u6CA1\u6709\u5339\u914D\u7684\u6587\u4EF6" : "\u5C1A\u672A\u4EA4\u4ED8\u6587\u4EF6"), artifacts.map((a) => /* @__PURE__ */ React.createElement("div", { key: a.fileId, className: "qb-file-row" }, /* @__PURE__ */ React.createElement("button", { onClick: () => openFile(a.fileId) }, /* @__PURE__ */ React.createElement(Icon, { name: "File" }), a.filename), /* @__PURE__ */ React.createElement("a", { download: a.filename, href: fileUrl(a.fileId, a.filename, false) }, "\u4E0B\u8F7D"))))
       );
     }
@@ -9801,7 +10005,7 @@
         );
       }
       const ui = { ...controls(React), ...makeHooks(React), ...outputComponents(React) };
-      const { useDraft, usePolling, Notice, Environment, Blank, Action, Icon } = ui;
+      const { useDraft, usePolling, Notice, Environment, AuthDialog, Blank, Action, Icon } = ui;
       const { Toolbar, Navigation, Roster, QuickFind } = navigation(React, ui);
       const { Inbox: Inbox2, Routines, Approval } = operations(React, ui);
       const { Computer, Divider } = computerPanel(React, ui);
@@ -9828,6 +10032,17 @@
         const root = React.useRef(null), panel = React.useRef(null), selectQueue = React.useRef(Promise.resolve());
         const panelId = React.useId();
         const [width, resize] = React.useState(0);
+        const [online, setOnline] = React.useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+        React.useEffect(() => {
+          const onUp = () => setOnline(true);
+          const onDown = () => setOnline(false);
+          window.addEventListener("online", onUp);
+          window.addEventListener("offline", onDown);
+          return () => {
+            window.removeEventListener("online", onUp);
+            window.removeEventListener("offline", onDown);
+          };
+        }, []);
         React.useLayoutEffect(() => {
           const ro = new ResizeObserver(([e]) => resize(e.contentRect.width));
           ro.observe(root.current);
@@ -9898,7 +10113,8 @@
         const submitting = React.useRef(/* @__PURE__ */ new Set()).current;
         const [, repaint] = React.useReducer((i) => i + 1, 0);
         const sending = submitting.has(scope);
-        const label = connectionLabel(dash, bot, workspace, problem, sending);
+        const label = connectionLabel(dash, bot, workspace, problem, sending, online);
+        const tone = connectionTone(dash, workspace, status, problem, online);
         const compact = width < 740;
         const view = !bot || section !== "workspace" || compact && mode === "split" ? "chat" : mode;
         const overlay = view === "desktop" || compact || view === "split" && width < 1e3;
@@ -10053,7 +10269,8 @@
           /* @__PURE__ */ React.createElement(
             Toolbar,
             {
-              ...{ bot, panelId, toggleComputer, roster, status, label },
+              ...{ bot, panelId, toggleComputer, roster, label },
+              status: tone,
               view: section === "workspace" ? view : "",
               openMenu: () => overlay ? setDrawer(!roster) : setVisible(!roster),
               openSearch: () => show("quick")
@@ -10079,7 +10296,7 @@
               counts,
               settings: () => show("settings")
             }
-          ), (problem || warnings.length > 0) && /* @__PURE__ */ React.createElement(Notice, { error: true, onRetry: retry }, problem ? label === "\u51ED\u8BC1\u5931\u6548" ? "\u51ED\u8BC1\u5931\u6548\uFF0C\u8BF7\u66F4\u65B0 QODER_PAT \u540E\u91CD\u542F\u670D\u52A1" : "\u672A\u80FD\u540C\u6B65 \xB7 " + problem : warnings.join("\u3001") + "\u52A0\u8F7D\u5931\u8D25", " ", syncedAt && "\u4E0A\u6B21\u540C\u6B65 " + new Date(syncedAt).toLocaleTimeString(), adopted && /* @__PURE__ */ React.createElement("button", { onClick: () => openTask(null) }, "\u8FD4\u56DE\u4E3B\u4EFB\u52A1")), missingApproval && !problem && ["workspace", "inbox"].includes(section) && /* @__PURE__ */ React.createElement("div", { className: "qb-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldCheck" }), /* @__PURE__ */ React.createElement("span", null, "\u672C\u673A\u7F3A\u5C11\u5BA1\u6279\u8BE6\u60C5\u3002\u53EF\u5728\u539F\u5BA2\u6237\u7AEF\u5904\u7406\u540E\u91CD\u65B0\u540C\u6B65\uFF0C\u6216\u5728\u5BF9\u8BDD\u4E2D\u505C\u6B62\u672C\u6B21\u6267\u884C\u3002"), /* @__PURE__ */ React.createElement(Action, { onClick: retry }, "\u91CD\u65B0\u540C\u6B65")), notice && /* @__PURE__ */ React.createElement(Notice, { error: notice.type === "err", onClose: () => announce(null) }, notice.text), /* @__PURE__ */ React.createElement("div", { className: "qb-content", "data-layout": view }, /* @__PURE__ */ React.createElement(
+          ), (!online || problem || warnings.length > 0) && /* @__PURE__ */ React.createElement(Notice, { error: true, onRetry: retry }, !online ? "\u5F53\u524D\u7F51\u7EDC\u5DF2\u65AD\u5F00\uFF0C\u6062\u590D\u8FDE\u63A5\u540E\u5C06\u81EA\u52A8\u540C\u6B65" : problem ? label === "\u51ED\u8BC1\u5931\u6548" ? "\u51ED\u8BC1\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u914D\u7F6E\u8BBF\u95EE\u51ED\u8BC1\u6216\u66F4\u65B0 QODER_PAT" : "\u672A\u80FD\u540C\u6B65 \xB7 " + problem : warnings.join("\u3001") + "\u52A0\u8F7D\u5931\u8D25", " ", syncedAt && "\u4E0A\u6B21\u540C\u6B65 " + new Date(syncedAt).toLocaleTimeString(), label === "\u51ED\u8BC1\u5931\u6548" && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => show("auth") }, "\u914D\u7F6E\u51ED\u8BC1"), adopted && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openTask(null) }, "\u8FD4\u56DE\u4E3B\u4EFB\u52A1")), missingApproval && !problem && ["workspace", "inbox"].includes(section) && /* @__PURE__ */ React.createElement("div", { className: "qb-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldCheck" }), /* @__PURE__ */ React.createElement("span", null, "\u672C\u673A\u7F3A\u5C11\u5BA1\u6279\u8BE6\u60C5\u3002\u53EF\u5728\u539F\u5BA2\u6237\u7AEF\u5904\u7406\u540E\u91CD\u65B0\u540C\u6B65\uFF0C\u6216\u5728\u5BF9\u8BDD\u4E2D\u505C\u6B62\u672C\u6B21\u6267\u884C\u3002"), /* @__PURE__ */ React.createElement(Action, { onClick: retry }, "\u91CD\u65B0\u540C\u6B65")), notice && /* @__PURE__ */ React.createElement(Notice, { error: notice.type === "err", onClose: () => announce(null) }, notice.text), /* @__PURE__ */ React.createElement("div", { className: "qb-content", "data-layout": view }, /* @__PURE__ */ React.createElement(
             "main",
             {
               key: section,
@@ -10092,9 +10309,18 @@
               {
                 icon: "KeyRound",
                 title: "\u8FDE\u63A5 Qoder Cloud",
-                action: /* @__PURE__ */ React.createElement(Action, { icon: "RefreshCw", onClick: retry }, "\u91CD\u65B0\u68C0\u67E5")
+                action: /* @__PURE__ */ React.createElement("div", { className: "qb-row" }, /* @__PURE__ */ React.createElement(
+                  Action,
+                  {
+                    className: "qb-primary",
+                    icon: "KeyRound",
+                    "data-testid": "qoder-open-auth-modal-btn",
+                    onClick: () => show("auth")
+                  },
+                  "\u914D\u7F6E\u8BBF\u95EE\u51ED\u8BC1"
+                ), /* @__PURE__ */ React.createElement(Action, { icon: "RefreshCw", onClick: retry }, "\u91CD\u65B0\u68C0\u67E5"))
               },
-              "\u8BF7\u5728 ~/.dsh/.env \u914D\u7F6E QODER_PAT\uFF0C\u7136\u540E\u91CD\u542F dsh Web\u3002"
+              "\u53EF\u76F4\u63A5\u5728\u6B64\u914D\u7F6E Personal Access Token\uFF08\u514D\u91CD\u542F\u751F\u6548\uFF09\uFF0C\u6216\u5728 ~/.dsh/.env \u4E2D\u8BBE\u7F6E QODER_PAT\u3002"
             ) : canDisplay ? /* @__PURE__ */ React.createElement(Page, { key: activePanel.global ? section : botId, ...context }) : /* @__PURE__ */ React.createElement(
               Blank,
               {
@@ -10129,6 +10355,16 @@
             }
           ),
           modal === "env" && /* @__PURE__ */ React.createElement(Environment, { Portal, dash, refresh: retry, useDraft, notify, onClose: close }),
+          modal === "auth" && /* @__PURE__ */ React.createElement(
+            AuthDialog,
+            {
+              Portal,
+              baseURL: dash?.baseURL,
+              refresh: retry,
+              notify,
+              onClose: close
+            }
+          ),
           ["create", "team", "settings"].includes(modal) && /* @__PURE__ */ React.createElement(
             BotDialog,
             {
@@ -10144,6 +10380,7 @@
                 if (next !== void 0) {
                   setChoice(next?.id || "");
                   go("workspace");
+                  if (reset) await Promise.all([poll(), reloadTasks()]);
                 } else await poll();
               }
             }

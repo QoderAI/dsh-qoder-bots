@@ -23,8 +23,12 @@ import type { RoutineManager } from './routines.ts'
 import { BUILTIN_BOT_TEMPLATES } from './templates.ts'
 
 export interface BotApiDeps {
-  readonly baseURL: string
+  readonly baseURL: string | (() => string)
   readonly client: () => Promise<QoderCloudClient | string>
+  readonly configureAuth?: ((
+    params: { token: string; baseURL?: string | undefined; autoDetectRegion?: boolean | undefined },
+    signal?: AbortSignal,
+  ) => Promise<{ persisted: boolean; baseURL: string }>) | undefined
   readonly manager: BotManager
   readonly routines: RoutineManager
   readonly dreams: DreamManager
@@ -64,6 +68,7 @@ function inferMimeType(filename: string): string {
 
 export function createBotApiHandlers(deps: BotApiDeps) {
   const signalOf = (req?: Request): AbortSignal => req?.signal ?? AbortSignal.timeout(60_000)
+  const resolveBaseURL = (): string => typeof deps.baseURL === 'function' ? deps.baseURL() : deps.baseURL
   const workspace = deps.workspace ?? new BotWorkspaceRunner({
     client: deps.client,
     manager: deps.manager,
@@ -85,7 +90,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         ok: true,
         configured: false,
         tokenError: c,
-        baseURL: deps.baseURL,
+        baseURL: resolveBaseURL(),
         activeSelection: selection,
         templates: BUILTIN_BOT_TEMPLATES,
         environments: [],
@@ -135,7 +140,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
       return jsonResponse(200, {
         ok: true,
         configured: true,
-        baseURL: deps.baseURL,
+        baseURL: resolveBaseURL(),
         activeSelection: deps.manager.currentSelection(),
         templates: BUILTIN_BOT_TEMPLATES,
         environments: envsRes.data.filter(e => !e.archived_at),
@@ -200,7 +205,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           includeMessages ? workspace.getMessages(c, remoteSessionId, signal) : Promise.resolve([]),
         ])
         remoteSession = sess
-        threads = th.data
+        threads = await workspace.enrichThreads(c, remoteSessionId, th.data, signal, !includeMessages)
         messages = msgs
         const envIdToFetch = sess?.environment_id ?? bot?.dedicatedEnvId ?? deps.manager.currentSelection().environmentId
         if (envIdToFetch) {
@@ -276,6 +281,25 @@ export function createBotApiHandlers(deps: BotApiDeps) {
     }
 
     const action = String(body.action ?? '')
+    if (action === 'configureAuth') {
+      if (!deps.configureAuth) {
+        return jsonResponse(400, { ok: false, error: '当前运行环境不支持在线写入凭证，请在配置文件中设置 QODER_PAT' })
+      }
+      try {
+        const result = await deps.configureAuth({
+          token: String(body.token ?? ''),
+          ...body.baseURL ? { baseURL: String(body.baseURL) } : {},
+          autoDetectRegion: body.autoDetectRegion !== false,
+        }, signal)
+        return jsonResponse(200, { ok: true, ...result })
+      } catch (error: unknown) {
+        return jsonResponse(400, {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+
     const c = await deps.client()
     if (typeof c === 'string') {
       return jsonResponse(400, { ok: false, error: c })
@@ -379,7 +403,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         case 'archiveBot': {
           const botId = String(body.botId ?? '').trim()
           if (!botId) throw new Error('请选择 Bot')
-          const { data } = await c.listSessions({agentId:botId,limit:100}, signal)
+          const { data } = await c.listSessions({ agentId: botId, limit: Number.MAX_SAFE_INTEGER }, signal)
           if (data.some(s => !s.archived_at && (
             ['running', 'rescheduling', 'needs_approval'].includes(s.status) ||
             workspace.isRunning(s.id) || deps.tracker.getComputer(s.id)?.status === 'needs_approval'
@@ -500,8 +524,10 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         }
 
         case 'writeMemory': {
+          const botId = String(body.botId ?? '').trim()
+          if (!botId) throw new Error('请选择要写入记忆的 Bot')
           const out = await deps.manager.writeBotMemoryEntry(c, {
-            botIdOrName: body.botId ? String(body.botId) : undefined,
+            botIdOrName: botId,
             path: String(body.path ?? ''),
             content: String(body.content ?? ''),
             ...typeof body.expectedVersion === 'number' ? { expectedVersion: body.expectedVersion } : {},
@@ -513,8 +539,10 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         }
 
         case 'deleteMemory': {
+          const botId = String(body.botId ?? '').trim()
+          if (!botId) throw new Error('请选择要删除记忆的 Bot')
           const out = await deps.manager.deleteBotMemoryEntry(c, {
-            botIdOrName: body.botId ? String(body.botId) : undefined,
+            botIdOrName: botId,
             pathOrId: String(body.pathOrId ?? ''),
             ...body.expectedStore ? {expectedStore:String(body.expectedStore)} : {},
             ...body.expectedHash ? {expectedHash:String(body.expectedHash)} : {},

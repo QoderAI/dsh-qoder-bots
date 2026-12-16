@@ -4,14 +4,16 @@ import { startMockQoder } from './mock-server.ts'
 import {
   BotManager,
   QoderCloudClient,
+  QoderCloudError,
   DreamManager,
   RoutineManager,
   LiveSessionTracker,
   createBotApiHandlers,
+  enrichThreadsFromEvents,
   projectSessionEventsToMessages,
 } from '../src/index.ts'
 import { renderMarkdown } from '../src/ui/markdown.js'
-import { connectionLabel, groupEnvironments, rosterSummary, taskStatus } from '../src/ui/status.js'
+import { connectionLabel, connectionTone, groupEnvironments, rosterSummary, taskStatus } from '../src/ui/status.js'
 
 test('unknown credentials, no Bot and idle are different states', () => {
   const dash = { configured: true }
@@ -492,4 +494,197 @@ test('reject duplicate memory paths, changed versions and stale Dream previews',
   assert.equal((await client.getMemory(state.store.id, entry.id)).content, 'changed')
   assert.equal((await act('rollbackDream', { botId })).ok, true)
   assert.equal((await act('inspectMemories', { botId })).store.id, store)
+})
+
+test('offline, auth failure and unconfigured states never display a green running tone, and writeMemory requires explicit botId', async (t) => {
+  const runningView = {
+    configured: true,
+    remoteSession: { status: 'running' },
+    computer: { status: 'running' },
+  }
+  assert.equal(connectionLabel({ configured: true }, { id: 'a' }, runningView, null, false, false), '网络已断开')
+  assert.equal(connectionTone({ configured: true }, runningView, 'running', null, false), 'failed')
+  assert.equal(connectionLabel({ configured: true }, { id: 'a' }, runningView, 'Qoder Cloud 401 api_error: token is not active'), '凭证失效')
+  assert.equal(connectionTone({ configured: true }, runningView, 'running', 'Qoder Cloud 401 api_error: token is not active'), 'failed')
+  assert.equal(connectionTone({ configured: false }, null, undefined, null, true), 'offline')
+
+  const { act, store } = await fixture(t)
+  // Missing explicit botId must be rejected so switching Bot A -> B cannot fall back to currentSelection
+  const missingBot = await act('writeMemory', { path: 'leak.md', content: 'from A', expectedStore: store })
+  assert.equal(missingBot.ok, false)
+  assert.match(missingBot.error, /Bot/)
+})
+
+test('enrichThreadsFromEvents and /computer correlate sub-thread delegated tasks and execution results, and configureAuth connects without restart', async (t) => {
+  const enriched = enrichThreadsFromEvents(
+    [
+      { id: 'sthr_root', session_id: 'sess_1', parent_thread_id: null, status: 'idle', agent: { name: 'dsh-team-coord' } },
+      { id: 'sthr_1', session_id: 'sess_1', parent_thread_id: 'sthr_root', status: 'idle', agent: { name: 'dsh-bot-researcher' } },
+    ],
+    [
+      {
+        id: 'e0',
+        type: 'session.thread_status_idle',
+        session_thread_id: 'sthr_root',
+        stop_reason: { type: 'end_turn' },
+      },
+      {
+        id: 'e1',
+        type: 'agent.thread_message_sent',
+        to_session_thread_id: 'sthr_1',
+        content: [{ type: 'text', text: '对比云沙箱冷启动延迟' }],
+      },
+      {
+        id: 'e2',
+        type: 'agent.thread_message_received',
+        from_session_thread_id: 'sthr_1',
+        content: [{ type: 'text', text: 'E2B 平均 150ms，已完成基准测试。' }],
+      },
+      {
+        id: 'e3',
+        type: 'session.thread_status_idle',
+        session_thread_id: 'sthr_1',
+        stop_reason: { type: 'end_turn' },
+      },
+    ],
+  )
+  assert.equal(enriched.length, 1)
+  assert.equal(enriched[0]?.task, '对比云沙箱冷启动延迟')
+  assert.equal(enriched[0]?.result, 'E2B 平均 150ms，已完成基准测试。')
+  assert.equal(enriched[0]?.stopReason, 'end_turn')
+
+  // Verify configureAuth transitions unconfigured API handlers to live configured state immediately
+  const mock = await startMockQoder({
+    environments: [{ id: 'env_live', name: 'Live Computer', config: { type: 'cloud' } }],
+    stream: async () => {},
+  })
+  t.after(mock.close)
+  let runtimeToken = ''
+  const manager = new BotManager({
+    configured: () => ({}),
+    defaultBotName: 'test',
+    defaultTemplateId: 'general-coder',
+    defaultModel: 'ultimate',
+    autoMemory: false,
+    entryId: 'qoder-bots',
+    persist: async () => true,
+  })
+  const api = createBotApiHandlers({
+    baseURL: () => mock.baseURL,
+    client: async () => (runtimeToken ? new QoderCloudClient({ baseURL: mock.baseURL, token: runtimeToken, maxRetries: 0 }) : 'no Qoder PAT'),
+    configureAuth: async ({ token }) => {
+      const probe = new QoderCloudClient({ baseURL: mock.baseURL, token: token.trim(), maxRetries: 0 })
+      await probe.listEnvironments()
+      runtimeToken = token.trim()
+      return { persisted: true, baseURL: mock.baseURL }
+    },
+    manager,
+    routines: new RoutineManager({
+      manager,
+      repositoryMode: 'none',
+      gitToken: async () => undefined,
+      gitTokenEnv: 'QODER_GIT_TOKEN',
+      environmentVariables: {},
+    }),
+    dreams: new DreamManager(manager),
+    tracker: new LiveSessionTracker(),
+    persist: async () => true,
+    cwd: () => process.cwd(),
+  })
+
+  const dashBefore = (await (await api.handleDashboard(new Request('http://localhost/api/qoder-bots/dashboard'))).json()) as any
+  assert.equal(dashBefore.configured, false)
+
+  const badAuth = (await (
+    await api.handleAction(
+      new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'configureAuth', token: 'pt-wrong' }),
+      }),
+    )
+  ).json()) as any
+  assert.equal(badAuth.ok, false)
+
+  const goodAuth = (await (
+    await api.handleAction(
+      new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'configureAuth', token: 'pt-test' }),
+      }),
+    )
+  ).json()) as any
+  assert.equal(goodAuth.ok, true)
+  assert.equal(goodAuth.persisted, true)
+
+  const dashAfter = (await (await api.handleDashboard(new Request('http://localhost/api/qoder-bots/dashboard'))).json()) as any
+  assert.equal(dashAfter.configured, true)
+})
+
+test('status matching ignores 401/403 inside IDs, reused sub-threads clear stale results, 404 reset recovers, and concurrent memory writes/deletes serialize', async (t) => {
+  const dash = { configured: true }
+  const idleView = { configured: true, remoteSession: { status: 'idle' } }
+  assert.equal(
+    connectionLabel(dash, { id: 'a' }, idleView, 'Session sess_00yj401zwn400ser403x not found (404)'),
+    '同步失败',
+  )
+  assert.equal(connectionLabel(dash, { id: 'a' }, idleView, 'HTTP 403 Forbidden'), '凭证失效')
+
+  // Event-only thread transitions running -> idle, and a second assignment clears the previous result until answered
+  const step1 = enrichThreadsFromEvents([], [
+    { id: 'e1', type: 'session.thread_created', session_thread_id: 'sthr_ev', agent_name: 'dsh-member' },
+    { id: 'e2', type: 'agent.thread_message_sent', to_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '任务一' }] },
+    { id: 'e3', type: 'agent.thread_message_received', from_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '结果一' }] },
+    { id: 'e4', type: 'session.thread_status_idle', session_thread_id: 'sthr_ev', stop_reason: { type: 'end_turn' } },
+  ])
+  assert.equal(step1[0]?.status, 'idle')
+  assert.equal(step1[0]?.result, '结果一')
+
+  const step2 = enrichThreadsFromEvents([], [
+    { id: 'e1', type: 'session.thread_created', session_thread_id: 'sthr_ev', agent_name: 'dsh-member' },
+    { id: 'e2', type: 'agent.thread_message_sent', to_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '任务一' }] },
+    { id: 'e3', type: 'agent.thread_message_received', from_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '结果一' }] },
+    { id: 'e4', type: 'session.thread_status_idle', session_thread_id: 'sthr_ev', stop_reason: { type: 'end_turn' } },
+    { id: 'e5', type: 'agent.thread_message_sent', to_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '任务二' }] },
+  ])
+  assert.equal(step2[0]?.status, 'running')
+  assert.equal(step2[0]?.task, '任务二')
+  assert.equal(step2[0]?.result, null)
+  assert.deepEqual(step2[0]?.results, ['结果一'])
+
+  // Resetting a primary session that was already deleted on Qoder Cloud (404) clears the dangling binding and provisions a fresh primary session
+  const { act, botId, client, store } = await fixture(t)
+  const opened = await act('openBotComputer', { botId })
+  const origGetSession = client.getSession.bind(client)
+  client.getSession = async (id, sig) => {
+    if (id === opened.remoteSessionId) throw new QoderCloudError(404, 'not_found', 'session not found')
+    return origGetSession(id, sig)
+  }
+  const recovered = await act('openBotComputer', { botId, reset: true })
+  assert.equal(recovered.ok, true)
+  assert.notEqual(recovered.remoteSessionId, opened.remoteSessionId)
+  client.getSession = origGetSession
+
+  // Concurrent writeMemory + stale-hash deleteMemory serialize per Bot so the newer write is never deleted
+  const seeded = await act('writeMemory', { botId, path: 'race.md', content: 'v1' })
+  const [writeRes, delRes] = await Promise.all([
+    act('writeMemory', {
+      botId,
+      path: 'race.md',
+      content: 'v2',
+      expectedStore: store,
+      expectedVersion: seeded.entry.version,
+      expectedHash: seeded.entry.content_sha256,
+    }),
+    act('deleteMemory', {
+      botId,
+      pathOrId: seeded.entry.id,
+      expectedStore: store,
+      expectedVersion: seeded.entry.version,
+      expectedHash: seeded.entry.content_sha256,
+    }),
+  ])
+  assert.equal(writeRes.ok, true)
+  assert.equal(delRes.ok, false)
+  const readAfter = await act('readMemory', { memoryStoreId: store, memoryId: seeded.entry.id })
+  assert.equal(readAfter.entry?.content, 'v2')
 })

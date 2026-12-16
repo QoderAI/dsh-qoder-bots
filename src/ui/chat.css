@@ -110,6 +110,11 @@
   flex-direction: column;
   gap: 9px;
 }
+.qb .qb-message-body .qb-notice {
+  margin: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .qb .qb-user {
   align-items: flex-end;
 }
@@ -145,6 +150,8 @@
 }
 .qb-byline strong {
   font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .qb .qb-composer {
   margin: 8px auto 18px;
@@ -353,13 +360,26 @@
 .qb-steps {
   color: var(--muted);
   font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.qb-steps summary,
+.qb-steps li,
+.qb-steps strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .qb-steps ol {
   padding-left: 20px;
   line-height: 1.85;
+  min-width: 0;
+  max-width: 100%;
 }
 .qb-events {
   font-size: 13px;
+  min-width: 0;
 }
 .qb-events > * {
   padding: 6px 0;
@@ -371,9 +391,15 @@
 .qb-event {
   display: inline-flex;
   width: calc(100% - 18px);
+  min-width: 0;
   vertical-align: top;
   justify-content: space-between;
   gap: 6px;
+}
+.qb-event > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .qb-events > div .qb-event {
   width: 100%;
@@ -506,8 +532,81 @@
 }
 .qb .qb-file-row button {
   text-align: left;
+  min-width: 0;
   overflow-wrap: anywhere;
+  word-break: break-word;
   white-space: normal;
+}
+.qb-workers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.qb-worker {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--soft);
+  min-width: 0;
+}
+.qb-worker summary {
+  padding: 2px 0;
+}
+.qb-worker-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 18px);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.qb-worker-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.qb-worker-head .qb-dot {
+  margin-left: auto;
+}
+.qb-worker-preview {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.qb-worker[open] .qb-worker-preview {
+  display: none;
+}
+.qb-worker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.qb-worker-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.qb-worker-section > p {
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.qb-worker-section .qb-rich {
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  max-height: 240px;
 }
 .qb-files .qb-file-row {
   border-top: 1px solid var(--line);
