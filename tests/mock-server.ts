@@ -13,8 +13,11 @@ type Script = (ctx: StreamContext) => Promise<void>
 
 export interface StreamContext {
   emit(event: Record<string, unknown>): string
+  /** Persist an event in session history (visible to REST GET /events) without sending an SSE frame. */
+  persistOnly(event: Record<string, unknown>): string
   heartbeat(): void
   drop(): void
+  closeCleanly(): void
   waitFor(type: string): Promise<any>
   readonly lastEventId: string | undefined
   readonly connection: number
@@ -626,7 +629,13 @@ export async function startMockQoder(options: {
     if (sessEventsMatch !== null) {
       const sid = sessEventsMatch[1]!
       if (req.method === 'GET') {
-        return json(200, { data: sessionEventsBySid.get(sid) ?? [] })
+        const all = sessionEventsBySid.get(sid) ?? []
+        const afterId = url.searchParams.get('after_id')
+        if (afterId !== null && afterId.length > 0) {
+          const idx = all.findIndex(e => e.id === afterId)
+          return json(200, { data: idx >= 0 ? all.slice(idx + 1) : [] })
+        }
+        return json(200, { data: all })
       }
       if (req.method === 'POST') {
         const data = body.events.map((event: any) => ({ ...event, id: nextId() }))
@@ -692,8 +701,17 @@ export async function startMockQoder(options: {
         res.write(`id: ${id}\r\nevent: ${String(event.type)}\r\ndata: ${frame}\r\n\r\n`)
         return id
       },
+      persistOnly(event) {
+        const id = nextId()
+        const payload = { id, processed_at: new Date().toISOString(), ...event }
+        const history = sessionEventsBySid.get(sessionId) ?? []
+        history.push(payload)
+        sessionEventsBySid.set(sessionId, history)
+        return id
+      },
       heartbeat() { res.write(': heartbeat\n\n') },
       drop() { setTimeout(() => res.destroy(), 50) },
+      closeCleanly() { res.end() },
       waitFor(type) {
         const seen = posted.find(e => e.type === type && !e.consumed)
         if (seen !== undefined) {

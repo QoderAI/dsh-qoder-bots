@@ -167,6 +167,8 @@ export interface Config {
   archiveOnFinish?: boolean
   /** Ceiling for one delegated bot turn in milliseconds (default 2 h). */
   timeoutMs?: number
+  /** Milliseconds of SSE silence before reconciling session events via REST (default 2500 ms). */
+  streamReconcileIntervalMs?: number
   /** Extra gateway HTTP headers. */
   headers?: Record<string, string>
 }
@@ -190,6 +192,7 @@ export const Config: z<Config> = z.object({
   environmentVariables: z.dict(z.string()).default({}),
   archiveOnFinish: z.boolean().default(false),
   timeoutMs: z.number().default(DEFAULT_TIMEOUT_MS),
+  streamReconcileIntervalMs: z.number().min(25).default(2_500),
   headers: z.dict(z.string()).default({}),
 }) as z<Config>
 
@@ -327,7 +330,12 @@ export function apply(ctx: Context, config: Config): void {
     if (token === undefined) {
       return `no Qoder PAT — set ${resolved.tokenEnv} (environment, ~/.dsh/.env, or dsh credentials)`
     }
-    return new QoderCloudClient({ baseURL: resolved.baseURL, token, headers: resolved.headers })
+    return new QoderCloudClient({
+      baseURL: resolved.baseURL,
+      token,
+      headers: resolved.headers,
+      streamReconcileIntervalMs: resolved.streamReconcileIntervalMs,
+    })
   }
 
   const manager = new BotManager({

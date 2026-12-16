@@ -39,7 +39,7 @@ import {
   BOT_MODEL_PREFIX,
   BOT_PROVIDER,
 } from './bot-constants.ts'
-import { delay, type QoderCloudClient, type SessionEvent, type SessionResource } from './client.ts'
+import { type QoderCloudClient, type SessionEvent, type SessionResource } from './client.ts'
 import { detectRepository, type LocalRepository } from './git.ts'
 import { checkGitHubAccess } from './github.ts'
 import { isImageFilename, type ApprovalDecision, type LiveSessionTracker } from './live-tracker.ts'
@@ -565,66 +565,62 @@ export class QoderBotAdapter extends LlmAdapter {
     signal: AbortSignal,
   ): AsyncIterable<StreamChunk> {
     let lastEventId = lastPosted
-    let failures = 0
     let errorMessage: string | undefined
     let wroteText = false
     const pendingTools = new Map<string, PendingToolRecord>()
     const deliveredArtifacts: string[] = []
 
-    for (;;) {
-      try {
-        for await (const event of client.streamEvents(remoteSessionId, lastEventId, signal)) {
-          failures = 0
-          if (event.id !== undefined) lastEventId = event.id
-          const chunks = this.render(event, remoteSessionId, writer, pendingTools, deliveredArtifacts)
-          if (event.type === 'agent.message' && chunks.length > 0) wroteText = true
-          yield* chunks
-          if (event.type === 'session.error') errorMessage = event.error?.message ?? errorMessage
-          if (event.type === 'session.status_idle') {
-            const reason = event.stop_reason?.type ?? 'end_turn'
-            if (reason === 'requires_action') {
-              await this.answerPause(
-                client,
-                remoteSessionId,
-                dshSessionId,
-                replay.botId,
-                replay.botName,
-                event.stop_reason?.event_ids ?? [],
-                pendingTools,
-                signal,
-              )
-              continue
-            }
-            this.options.tracker?.setStatus(remoteSessionId, 'idle')
-            if (reason === 'end_turn' || reason === 'max_tokens') {
-              if (deliveredArtifacts.length > 0) {
-                yield* writer.text(`\n\n📦 **交付产物 (Delivered Artifacts)**：\n${deliveredArtifacts.map(a => `- ${a}`).join('\n')}`)
-                wroteText = true
-              }
-              if (!wroteText) yield* writer.text('(the cloud bot ended the turn without a message)')
-              yield { type: 'usage', usage: ZERO_USAGE }
-              yield {
-                type: 'finish',
-                reason: reason === 'max_tokens' ? { kind: 'max-tokens' } : { kind: 'stop' },
-                replayState: { response: replay },
-              }
-              return
-            }
-            throw new LlmError(
-              errorMessage ?? `Qoder Bot turn ended with ${reason} (session ${remoteSessionId})`,
-              reason === 'cancelled' ? 'REMOTE_CANCELLED' : 'REMOTE_AGENT_ERROR',
+    try {
+      for await (const event of client.followSessionEvents(remoteSessionId, lastEventId, signal, { maxFailures: MAX_STREAM_FAILURES })) {
+        if (event.id !== undefined) lastEventId = event.id
+        const chunks = this.render(event, remoteSessionId, writer, pendingTools, deliveredArtifacts)
+        if (event.type === 'agent.message' && chunks.length > 0) wroteText = true
+        yield* chunks
+        if (event.type === 'session.error') errorMessage = event.error?.message ?? errorMessage
+        if (event.type === 'session.status_idle') {
+          const reason = event.stop_reason?.type ?? 'end_turn'
+          if (reason === 'requires_action') {
+            await this.answerPause(
+              client,
+              remoteSessionId,
+              dshSessionId,
+              replay.botId,
+              replay.botName,
+              event.stop_reason?.event_ids ?? [],
+              pendingTools,
+              signal,
             )
+            continue
           }
-          if (event.type === 'session.status_terminated' || event.type === 'session.deleted') {
-            this.options.tracker?.setStatus(remoteSessionId, 'idle')
-            throw new LlmError(errorMessage ?? `Qoder Bot session ${remoteSessionId} was terminated`, 'REMOTE_TERMINATED')
+          this.options.tracker?.setStatus(remoteSessionId, 'idle')
+          if (reason === 'end_turn' || reason === 'max_tokens') {
+            if (deliveredArtifacts.length > 0) {
+              yield* writer.text(`\n\n📦 **交付产物 (Delivered Artifacts)**：\n${deliveredArtifacts.map(a => `- ${a}`).join('\n')}`)
+              wroteText = true
+            }
+            if (!wroteText) yield* writer.text('(the cloud bot ended the turn without a message)')
+            yield { type: 'usage', usage: ZERO_USAGE }
+            yield {
+              type: 'finish',
+              reason: reason === 'max_tokens' ? { kind: 'max-tokens' } : { kind: 'stop' },
+              replayState: { response: replay },
+            }
+            return
           }
+          throw new LlmError(
+            errorMessage ?? `Qoder Bot turn ended with ${reason} (session ${remoteSessionId})`,
+            reason === 'cancelled' ? 'REMOTE_CANCELLED' : 'REMOTE_AGENT_ERROR',
+          )
         }
-      } catch (error: unknown) {
-        if (error instanceof LlmError || signal.aborted) throw error
-        if (++failures >= MAX_STREAM_FAILURES) throw toLlmError(error, 'Qoder Bots stream failed')
+        if (event.type === 'session.status_terminated' || event.type === 'session.deleted') {
+          this.options.tracker?.setStatus(remoteSessionId, 'idle')
+          throw new LlmError(errorMessage ?? `Qoder Bot session ${remoteSessionId} was terminated`, 'REMOTE_TERMINATED')
+        }
       }
-      await delay(Math.min(1_000 * 2 ** failures, 15_000), signal)
+      throw new LlmError(`Qoder Bot session ${remoteSessionId}: event stream ended before turn completion`, 'REMOTE_AGENT_ERROR')
+    } catch (error: unknown) {
+      if (error instanceof LlmError || signal.aborted) throw error
+      throw toLlmError(error, 'Qoder Bots stream failed')
     }
   }
 

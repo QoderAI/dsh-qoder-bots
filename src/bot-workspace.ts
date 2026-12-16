@@ -645,7 +645,7 @@ export class BotWorkspaceRunner {
     try {
       for (;;) {
         try {
-          for await (const event of client.streamEvents(remoteSessionId, lastEventId, signal)) {
+          for await (const event of client.followSessionEvents(remoteSessionId, lastEventId, signal)) {
             failures = 0
             if (event.id !== undefined) lastEventId = event.id
             this.consumeEvent(event, runState, pendingTools)

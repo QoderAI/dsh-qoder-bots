@@ -24,7 +24,6 @@ import {
 } from '@deepseek-ai/dsh-subagent'
 import type { ResolvedBotTarget } from './bot-manager.ts'
 import {
-  delay,
   type QoderCloudClient,
   type SessionEvent,
   type SessionResource,
@@ -477,42 +476,33 @@ export async function startQoderBotRun(
   }
 
   const follow = async (): Promise<SubagentResult> => {
-    let failures = 0
-    for (;;) {
-      try {
-        for await (const event of client.streamEvents(id, lastEventId, controller.signal)) {
-          failures = 0
-          if (event.id !== undefined) lastEventId = event.id
-          fold.push(event)
-          if (event.type === 'session.status_idle') {
-            const reason = event.stop_reason?.type ?? 'end_turn'
-            if (reason === 'requires_action') {
-              await answerPause(event.stop_reason?.event_ids ?? [])
-              continue
-            }
-            fold.stopReason = reason
-            const stopReason = STOP_REASONS[reason] ?? 'completed'
-            return {
-              output: output(reason),
-              ...stopReason === 'error' ? { diagnostic: fold.errorMessage ?? `Qoder Bot turn ended with ${reason}` } : {},
-              stopReason,
-            }
-          }
-          if (event.type === 'session.status_terminated' || event.type === 'session.deleted') {
-            fold.stopReason = 'terminated'
-            return {
-              output: output('terminated'),
-              diagnostic: fold.errorMessage ?? `Qoder Bot session ${id} was terminated`,
-              stopReason: 'error',
-            }
-          }
+    for await (const event of client.followSessionEvents(id, lastEventId, controller.signal, { maxFailures: MAX_STREAM_FAILURES })) {
+      if (event.id !== undefined) lastEventId = event.id
+      fold.push(event)
+      if (event.type === 'session.status_idle') {
+        const reason = event.stop_reason?.type ?? 'end_turn'
+        if (reason === 'requires_action') {
+          await answerPause(event.stop_reason?.event_ids ?? [])
+          continue
         }
-      } catch (error: unknown) {
-        if (controller.signal.aborted) throw error
-        if (++failures >= MAX_STREAM_FAILURES) throw error
+        fold.stopReason = reason
+        const stopReason = STOP_REASONS[reason] ?? 'completed'
+        return {
+          output: output(reason),
+          ...stopReason === 'error' ? { diagnostic: fold.errorMessage ?? `Qoder Bot turn ended with ${reason}` } : {},
+          stopReason,
+        }
       }
-      await delay(Math.min(1_000 * 2 ** failures, 15_000), controller.signal)
+      if (event.type === 'session.status_terminated' || event.type === 'session.deleted') {
+        fold.stopReason = 'terminated'
+        return {
+          output: output('terminated'),
+          diagnostic: fold.errorMessage ?? `Qoder Bot session ${id} was terminated`,
+          stopReason: 'error',
+        }
+      }
     }
+    throw new Error(`Qoder Bot session ${id}: event stream ended before turn completion`)
   }
 
   const following = follow()
