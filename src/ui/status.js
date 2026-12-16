@@ -31,13 +31,19 @@ export function patConsoleUrl(baseURL) {
   return 'https://qoder.com/account/integrations'
 }
 
+const PAT_SHAPE_RE = /^pt-[A-Za-z0-9._~+/=-]{12,}$/
+
+export function isPatToken(value) {
+  return typeof value === 'string' && PAT_SHAPE_RE.test(value.trim())
+}
+
 export function extractPatToken(raw) {
   if (typeof raw !== 'string') return ''
   const trimmed = raw.trim()
   if (!trimmed) return ''
-  const ptMatch = trimmed.match(/\b(pt-[A-Za-z0-9_-]{8,})\b/)
+  const ptMatch = trimmed.match(/(?:^|[\s'":=])(pt-[A-Za-z0-9._~+/=-]{8,})(?=$|[\s'"])/)
   if (ptMatch) return ptMatch[1]
-  const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z0-9_]+\s*=\s*(['"]?)([^\s'"]+)\1$/i)
+  const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=\s*(?!=)(['"]?)([^\s'"]+)\1$/)
   if (assignMatch) return assignMatch[2].trim()
   const bearerMatch = trimmed.match(/^Bearer\s+([^\s'"]+)$/i)
   if (bearerMatch) return bearerMatch[1].trim()

@@ -18,6 +18,7 @@ import {
   connectionTone,
   extractPatToken,
   groupEnvironments,
+  isPatToken,
   patConsoleUrl,
   rosterSummary,
   taskStatus,
@@ -703,8 +704,14 @@ test('patConsoleUrl follows region and extractPatToken normalizes raw, quoted, B
   assert.equal(patConsoleUrl('https://api.qoder.com.cn/api/v1/cloud'), 'https://qoder.com.cn/account/integrations')
 
   assert.equal(extractPatToken('  pt-abc123456789_xyz  '), 'pt-abc123456789_xyz')
-  assert.equal(extractPatToken('"pt-abc123456789_xyz"'), 'pt-abc123456789_xyz')
+  assert.equal(extractPatToken('pt-abc123456789-'), 'pt-abc123456789-')
+  assert.equal(extractPatToken('"pt-abc123456789-"'), 'pt-abc123456789-')
+  assert.equal(extractPatToken('dGVzdA=='), 'dGVzdA==')
   assert.equal(extractPatToken('export QODER_PERSONAL_ACCESS_TOKEN="pt-abc123456789_xyz"'), 'pt-abc123456789_xyz')
   assert.equal(extractPatToken('QODER_PAT=pt-abc123456789_xyz'), 'pt-abc123456789_xyz')
   assert.equal(extractPatToken('Bearer pt-abc123456789_xyz'), 'pt-abc123456789_xyz')
+
+  assert.equal(isPatToken('pt-abc123456789-'), true)
+  assert.equal(isPatToken('my-unrelated-clipboard-secret'), false)
+  assert.equal(isPatToken('dGVzdA=='), false)
 })

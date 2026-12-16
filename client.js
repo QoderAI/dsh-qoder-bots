@@ -998,13 +998,17 @@
     }
     return "https://qoder.com/account/integrations";
   }
+  var PAT_SHAPE_RE = /^pt-[A-Za-z0-9._~+/=-]{12,}$/;
+  function isPatToken(value) {
+    return typeof value === "string" && PAT_SHAPE_RE.test(value.trim());
+  }
   function extractPatToken(raw) {
     if (typeof raw !== "string") return "";
     const trimmed = raw.trim();
     if (!trimmed) return "";
-    const ptMatch = trimmed.match(/\b(pt-[A-Za-z0-9_-]{8,})\b/);
+    const ptMatch = trimmed.match(/(?:^|[\s'":=])(pt-[A-Za-z0-9._~+/=-]{8,})(?=$|[\s'"])/);
     if (ptMatch) return ptMatch[1];
-    const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z0-9_]+\s*=\s*(['"]?)([^\s'"]+)\1$/i);
+    const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=\s*(?!=)(['"]?)([^\s'"]+)\1$/);
     if (assignMatch) return assignMatch[2].trim();
     const bearerMatch = trimmed.match(/^Bearer\s+([^\s'"]+)$/i);
     if (bearerMatch) return bearerMatch[1].trim();
@@ -1284,29 +1288,50 @@
       const [busy, setBusy] = React.useState(false);
       const [error2, setError] = React.useState("");
       const inputRef = React.useRef(null);
+      const inFlight = React.useRef(false);
+      const mounted = React.useRef(true);
+      const abortRef = React.useRef(null);
+      React.useEffect(() => {
+        mounted.current = true;
+        return () => {
+          mounted.current = false;
+          abortRef.current?.abort();
+        };
+      }, []);
       const targetGateway = preset === "custom" ? customURL.trim() : preset;
       const consoleURL = patConsoleUrl(targetGateway || initialURL);
       const stationName = consoleURL.includes("qoder.com.cn") ? "\u4E2D\u56FD\u7AD9" : "\u56FD\u9645\u7AD9";
-      const connectToken = async (rawToken) => {
+      const connectToken = async (rawToken, alreadyLocked = false) => {
         const cleanToken = extractPatToken(rawToken);
-        if (!cleanToken || busy || preset === "custom" && !targetGateway) return;
+        if (!cleanToken || !alreadyLocked && inFlight.current || preset === "custom" && !targetGateway) return;
+        inFlight.current = true;
+        const controller = new AbortController();
+        abortRef.current = controller;
         setToken(cleanToken);
         setBusy(true);
         setError("");
         try {
-          const res = await apiAction("configureAuth", {
-            token: cleanToken,
-            baseURL: targetGateway || void 0,
-            autoDetectRegion: preset !== "custom"
-          });
+          const res = await apiAction(
+            "configureAuth",
+            {
+              token: cleanToken,
+              baseURL: targetGateway || void 0,
+              autoDetectRegion: preset !== "custom"
+            },
+            controller.signal
+          );
+          if (!mounted.current || controller.signal.aborted) return;
           await refresh();
+          if (!mounted.current) return;
           onClose();
           const connectedStation = res.baseURL?.includes("qoder.com.cn") ? "\u4E2D\u56FD\u7AD9" : "\u56FD\u9645\u7AD9";
           notify("ok", `\u5DF2\u8FDE\u63A5 Qoder Cloud\uFF08${connectedStation}\uFF09${res.persisted ? "\uFF0C\u51ED\u8BC1\u5DF2\u5B89\u5168\u4FDD\u5B58" : ""}`);
         } catch (err) {
-          setError(err.message);
+          if (mounted.current && !controller.signal.aborted) setError(err.message);
         } finally {
-          setBusy(false);
+          if (abortRef.current === controller) abortRef.current = null;
+          inFlight.current = false;
+          if (mounted.current) setBusy(false);
         }
       };
       const submit = async (e) => {
@@ -1314,18 +1339,27 @@
         await connectToken(token);
       };
       const pasteAndConnect = async () => {
-        if (busy) return;
+        if (inFlight.current) return;
         setError("");
         if (!navigator.clipboard?.readText) {
           setError("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u76F4\u63A5\u8BFB\u53D6\u526A\u8D34\u677F\uFF0C\u8BF7\u5728\u4E0B\u65B9\u8F93\u5165\u6846\u6309 \u2318V / Ctrl+V \u7C98\u8D34\uFF08\u5C06\u81EA\u52A8\u9A8C\u8BC1\u8FDE\u63A5\uFF09");
           inputRef.current?.focus();
           return;
         }
+        inFlight.current = true;
+        setBusy(true);
+        let handedOff = false;
         try {
           const clip = await navigator.clipboard.readText();
+          if (!mounted.current) return;
           const clean = extractPatToken(clip);
           if (!clean) {
             setError("\u526A\u8D34\u677F\u4E3A\u7A7A\uFF0C\u8BF7\u5148\u524D\u5F80 Qoder \u751F\u6210\u5E76\u590D\u5236 pt-... \u8BBF\u95EE\u4EE4\u724C");
+            inputRef.current?.focus();
+            return;
+          }
+          if (!isPatToken(clean)) {
+            setError("\u526A\u8D34\u677F\u4E2D\u672A\u68C0\u6D4B\u5230 pt-... \u683C\u5F0F\u7684 Qoder \u8BBF\u95EE\u4EE4\u724C\uFF1B\u82E5\u4F7F\u7528\u5176\u4ED6\u51ED\u8BC1\uFF0C\u8BF7\u624B\u52A8\u7C98\u8D34\u5230\u4E0B\u65B9\u8F93\u5165\u6846\u540E\u70B9\u51FB\u300C\u9A8C\u8BC1\u5E76\u8FDE\u63A5\u300D");
             inputRef.current?.focus();
             return;
           }
@@ -1334,24 +1368,36 @@
             setError("\u8BF7\u5148\u586B\u5199\u81EA\u5B9A\u4E49\u7F51\u5173 URL\uFF0C\u518D\u70B9\u51FB\u9A8C\u8BC1\u5E76\u8FDE\u63A5");
             return;
           }
-          await connectToken(clean);
+          handedOff = true;
+          await connectToken(clean, true);
         } catch {
-          setError("\u6D4F\u89C8\u5668\u672A\u6388\u4E88\u526A\u8D34\u677F\u8BFB\u53D6\u6743\u9650\uFF0C\u8BF7\u5728\u4E0B\u65B9\u8F93\u5165\u6846\u6309 \u2318V / Ctrl+V \u7C98\u8D34\uFF08\u5C06\u81EA\u52A8\u9A8C\u8BC1\u8FDE\u63A5\uFF09");
-          inputRef.current?.focus();
+          if (mounted.current) {
+            setError("\u6D4F\u89C8\u5668\u672A\u6388\u4E88\u526A\u8D34\u677F\u8BFB\u53D6\u6743\u9650\uFF0C\u8BF7\u5728\u4E0B\u65B9\u8F93\u5165\u6846\u6309 \u2318V / Ctrl+V \u7C98\u8D34\uFF08\u5C06\u81EA\u52A8\u9A8C\u8BC1\u8FDE\u63A5\uFF09");
+            inputRef.current?.focus();
+          }
+        } finally {
+          if (!handedOff) {
+            inFlight.current = false;
+            if (mounted.current) setBusy(false);
+          }
         }
       };
       const handlePaste = (e) => {
+        if (inFlight.current) return;
+        const el = e.currentTarget;
+        const replacesAll = !token.trim() || el.selectionStart === 0 && el.selectionEnd === token.length;
+        if (!replacesAll) return;
         const raw = e.clipboardData?.getData("text") || "";
         const extracted = extractPatToken(raw);
         if (!extracted) return;
-        if (!token.trim() && /^pt-[A-Za-z0-9_-]{12,}$/.test(extracted)) {
+        if (isPatToken(extracted)) {
           e.preventDefault();
           setError("");
           setToken(extracted);
           if (preset !== "custom" || targetGateway) {
             void connectToken(extracted);
           }
-        } else if (!token.trim() && extracted !== raw.trim()) {
+        } else if (extracted !== raw.trim()) {
           e.preventDefault();
           setError("");
           setToken(extracted);

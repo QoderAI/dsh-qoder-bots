@@ -36,7 +36,7 @@ export const COMMAND_NAME = 'qoder-bot'
 type CommandResult = Awaited<ReturnType<CommandDefinition['handler']>>
 
 export interface BotCommandDeps {
-  readonly baseURL: string
+  readonly baseURL: string | (() => string)
   readonly client: () => Promise<QoderCloudClient | string>
   readonly manager: BotManager
   readonly routines: RoutineManager
@@ -179,7 +179,8 @@ async function clientOrError(deps: BotCommandDeps): Promise<QoderCloudClient> {
 
 async function showStatus(deps: BotCommandDeps, signal: AbortSignal): Promise<CommandResult> {
   const { environmentId, botId } = deps.manager.currentSelection()
-  const lines = [`Gateway: ${deps.baseURL}`]
+  const gatewayURL = typeof deps.baseURL === 'function' ? deps.baseURL() : deps.baseURL
+  const lines = [`Gateway: ${gatewayURL}`]
   const client = await deps.client()
   if (typeof client === 'string') {
     lines.push(`Token: ${client}`)

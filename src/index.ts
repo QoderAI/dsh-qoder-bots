@@ -181,7 +181,7 @@ export interface Config {
 
 export const Config: z<Config> = z.object({
   providerName: z.string().min(1).default(DEFAULT_PROVIDER_NAME),
-  baseURL: z.string().min(1).default(DEFAULT_BASE_URL),
+  baseURL: z.string().min(1),
   tokenEnv: z.string().role('credential-ref').default('QODER_PAT'),
   token: z.string().role('secret'),
   botId: z.string().min(1).volatile(),
@@ -202,8 +202,8 @@ export const Config: z<Config> = z.object({
   headers: z.dict(z.string()).default({}),
 }) as z<Config>
 
-type ResolvedConfig = Required<Omit<Config, 'token' | 'botId' | 'environmentId' | 'gitUsername'>>
-  & Pick<Config, 'token' | 'botId' | 'environmentId' | 'gitUsername'>
+type ResolvedConfig = Required<Omit<Config, 'baseURL' | 'token' | 'botId' | 'environmentId' | 'gitUsername'>>
+  & Pick<Config, 'baseURL' | 'token' | 'botId' | 'environmentId' | 'gitUsername'>
 
 const DEFAULT_TOKEN_ENV = 'QODER_PAT'
 const FALLBACK_TOKEN_ENVS = ['QODER_PERSONAL_ACCESS_TOKEN', 'QODER_ACCESS_TOKEN'] as const
@@ -227,9 +227,9 @@ function patConsoleUrl(baseURL?: string): string {
 function extractPatToken(raw: string): string {
   const trimmed = raw.trim()
   if (trimmed.length === 0) return ''
-  const ptMatch = trimmed.match(/\b(pt-[A-Za-z0-9_-]{8,})\b/)
+  const ptMatch = trimmed.match(/(?:^|[\s'":=])(pt-[A-Za-z0-9._~+/=-]{8,})(?=$|[\s'"])/)
   if (ptMatch?.[1]) return ptMatch[1]
-  const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z0-9_]+\s*=\s*(['"]?)([^\s'"]+)\1$/i)
+  const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=\s*(?!=)(['"]?)([^\s'"]+)\1$/)
   if (assignMatch?.[2]) return assignMatch[2].trim()
   const bearerMatch = trimmed.match(/^Bearer\s+([^\s'"]+)$/i)
   if (bearerMatch?.[1]) return bearerMatch[1].trim()
@@ -343,10 +343,12 @@ export function apply(ctx: Context, config: Config): void {
   if (resolved.timeoutMs > MAX_TIMER_DELAY_MS) {
     throw new Error(`qoder-bots: timeoutMs must be no greater than ${MAX_TIMER_DELAY_MS}`)
   }
-  try {
-    new URL(resolved.baseURL)
-  } catch {
-    throw new Error(`qoder-bots: baseURL is not a valid URL: ${resolved.baseURL}`)
+  if (resolved.baseURL !== undefined) {
+    try {
+      new URL(resolved.baseURL)
+    } catch {
+      throw new Error(`qoder-bots: baseURL is not a valid URL: ${resolved.baseURL}`)
+    }
   }
 
   const loaderEntryId = (ctx.fiber as { entry?: { options?: { id?: string } } }).entry?.options?.id
@@ -382,21 +384,24 @@ export function apply(ctx: Context, config: Config): void {
   const isLoopbackHost = (hostname: string): boolean =>
     hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
 
-  let runtimeTokenOverride: string | undefined
-  let runtimeBaseURL = resolved.baseURL
-  if (resolved.baseURL === DEFAULT_BASE_URL) {
+  const resolveAmbientBaseURL = (): string | undefined => {
     const ambientBase = launchEnvironmentOf(ctx).get(credentialRef('QODER_BASE_URL'))?.value?.trim()
-    if (ambientBase) {
-      try {
-        const u = new URL(ambientBase)
-        if (u.protocol === 'https:' || (u.protocol === 'http:' && isLoopbackHost(u.hostname))) {
-          runtimeBaseURL = ambientBase.replace(/\/+$/, '')
-        }
-      } catch {
-        // Ignore malformed ambient QODER_BASE_URL
+    if (!ambientBase) return undefined
+    try {
+      const u = new URL(ambientBase)
+      if (u.protocol === 'https:' || (u.protocol === 'http:' && isLoopbackHost(u.hostname))) {
+        return ambientBase.replace(/\/+$/, '')
       }
+    } catch {
+      // Ignore malformed ambient QODER_BASE_URL
     }
+    return undefined
   }
+
+  let runtimeTokenOverride: string | undefined
+  const ambientBaseURL = resolveAmbientBaseURL()
+  const explicitBaseURL = resolved.baseURL?.replace(/\/+$/, '')
+  let runtimeBaseURL = explicitBaseURL ?? ambientBaseURL ?? DEFAULT_BASE_URL
 
   const client = async (): Promise<QoderCloudClient | string> => {
     const token = runtimeTokenOverride ?? resolved.token ?? await resolveQoderToken(ctx, resolved.tokenEnv)
@@ -527,7 +532,8 @@ export function apply(ctx: Context, config: Config): void {
     let inlineTokenHandled = resolved.token === undefined
     if (settings !== undefined && hasSettingsNs) {
       const ops: Array<{ op: 'set'; path: string[]; value: unknown } | { op: 'unset'; path: string[] }> = []
-      if (verifiedURL !== resolved.baseURL) {
+      const effectiveStartupBase = explicitBaseURL ?? ambientBaseURL ?? DEFAULT_BASE_URL
+      if (verifiedURL !== effectiveStartupBase) {
         ops.push({ op: 'set', path: ['baseURL'], value: verifiedURL })
       }
       if (resolved.token !== undefined) {
@@ -735,7 +741,7 @@ export function apply(ctx: Context, config: Config): void {
   // 4. Register `/qoder-bot` interactive slash command
   ctx.inject(['commands'], (scope) => {
     scope.commands.register(qoderBotCommand({
-      baseURL: resolved.baseURL,
+      baseURL: () => runtimeBaseURL,
       client,
       manager,
       routines,

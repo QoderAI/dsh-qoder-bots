@@ -552,8 +552,13 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     assert.equal(await id('auth-pat-input').getAttribute('type'), 'text')
     await id('toggle-pat-visibility').tap()
     await shot('auth-modal')
-    // Pasting a pt-... token (even wrapped in an export assignment) auto-extracts & connects immediately!
+    // Submit an invalid token first, then select-all & paste a valid wrapped PAT to verify full-replacement paste auto-connects!
+    await id('auth-pat-input').fill('pt-wrong-initial-token')
+    await id('submit-auth').tap()
+    await id('auth-error').waitFor()
     await id('auth-pat-input').evaluate((el) => {
+      el.focus()
+      el.setSelectionRange(0, el.value.length)
       const dt = new DataTransfer()
       dt.setData('text/plain', 'export QODER_PAT="pt-valid-ui-token"')
       el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))

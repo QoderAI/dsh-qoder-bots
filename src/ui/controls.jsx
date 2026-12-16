@@ -1,5 +1,5 @@
 import * as icons from './icons.js'
-import { extractPatToken, groupEnvironments, patConsoleUrl } from './status.js'
+import { extractPatToken, groupEnvironments, isPatToken, patConsoleUrl } from './status.js'
 import { apiAction } from './api.js'
 import { confirmAction, trapDialogTab } from './confirm.js'
 
@@ -229,31 +229,53 @@ export function controls(React) {
     const [busy, setBusy] = React.useState(false)
     const [error, setError] = React.useState('')
     const inputRef = React.useRef(null)
+    const inFlight = React.useRef(false)
+    const mounted = React.useRef(true)
+    const abortRef = React.useRef(null)
+
+    React.useEffect(() => {
+      mounted.current = true
+      return () => {
+        mounted.current = false
+        abortRef.current?.abort()
+      }
+    }, [])
 
     const targetGateway = preset === 'custom' ? customURL.trim() : preset
     const consoleURL = patConsoleUrl(targetGateway || initialURL)
     const stationName = consoleURL.includes('qoder.com.cn') ? '中国站' : '国际站'
 
-    const connectToken = async (rawToken) => {
+    const connectToken = async (rawToken, alreadyLocked = false) => {
       const cleanToken = extractPatToken(rawToken)
-      if (!cleanToken || busy || (preset === 'custom' && !targetGateway)) return
+      if (!cleanToken || (!alreadyLocked && inFlight.current) || (preset === 'custom' && !targetGateway)) return
+      inFlight.current = true
+      const controller = new AbortController()
+      abortRef.current = controller
       setToken(cleanToken)
       setBusy(true)
       setError('')
       try {
-        const res = await apiAction('configureAuth', {
-          token: cleanToken,
-          baseURL: targetGateway || undefined,
-          autoDetectRegion: preset !== 'custom',
-        })
+        const res = await apiAction(
+          'configureAuth',
+          {
+            token: cleanToken,
+            baseURL: targetGateway || undefined,
+            autoDetectRegion: preset !== 'custom',
+          },
+          controller.signal,
+        )
+        if (!mounted.current || controller.signal.aborted) return
         await refresh()
+        if (!mounted.current) return
         onClose()
         const connectedStation = res.baseURL?.includes('qoder.com.cn') ? '中国站' : '国际站'
         notify('ok', `已连接 Qoder Cloud（${connectedStation}）${res.persisted ? '，凭证已安全保存' : ''}`)
       } catch (err) {
-        setError(err.message)
+        if (mounted.current && !controller.signal.aborted) setError(err.message)
       } finally {
-        setBusy(false)
+        if (abortRef.current === controller) abortRef.current = null
+        inFlight.current = false
+        if (mounted.current) setBusy(false)
       }
     }
 
@@ -263,18 +285,27 @@ export function controls(React) {
     }
 
     const pasteAndConnect = async () => {
-      if (busy) return
+      if (inFlight.current) return
       setError('')
       if (!navigator.clipboard?.readText) {
         setError('当前环境不支持直接读取剪贴板，请在下方输入框按 ⌘V / Ctrl+V 粘贴（将自动验证连接）')
         inputRef.current?.focus()
         return
       }
+      inFlight.current = true
+      setBusy(true)
+      let handedOff = false
       try {
         const clip = await navigator.clipboard.readText()
+        if (!mounted.current) return
         const clean = extractPatToken(clip)
         if (!clean) {
           setError('剪贴板为空，请先前往 Qoder 生成并复制 pt-... 访问令牌')
+          inputRef.current?.focus()
+          return
+        }
+        if (!isPatToken(clean)) {
+          setError('剪贴板中未检测到 pt-... 格式的 Qoder 访问令牌；若使用其他凭证，请手动粘贴到下方输入框后点击「验证并连接」')
           inputRef.current?.focus()
           return
         }
@@ -283,25 +314,38 @@ export function controls(React) {
           setError('请先填写自定义网关 URL，再点击验证并连接')
           return
         }
-        await connectToken(clean)
+        handedOff = true
+        await connectToken(clean, true)
       } catch {
-        setError('浏览器未授予剪贴板读取权限，请在下方输入框按 ⌘V / Ctrl+V 粘贴（将自动验证连接）')
-        inputRef.current?.focus()
+        if (mounted.current) {
+          setError('浏览器未授予剪贴板读取权限，请在下方输入框按 ⌘V / Ctrl+V 粘贴（将自动验证连接）')
+          inputRef.current?.focus()
+        }
+      } finally {
+        if (!handedOff) {
+          inFlight.current = false
+          if (mounted.current) setBusy(false)
+        }
       }
     }
 
     const handlePaste = (e) => {
+      if (inFlight.current) return
+      const el = e.currentTarget
+      const replacesAll =
+        !token.trim() || (el.selectionStart === 0 && el.selectionEnd === token.length)
+      if (!replacesAll) return
       const raw = e.clipboardData?.getData('text') || ''
       const extracted = extractPatToken(raw)
       if (!extracted) return
-      if (!token.trim() && /^pt-[A-Za-z0-9_-]{12,}$/.test(extracted)) {
+      if (isPatToken(extracted)) {
         e.preventDefault()
         setError('')
         setToken(extracted)
         if (preset !== 'custom' || targetGateway) {
           void connectToken(extracted)
         }
-      } else if (!token.trim() && extracted !== raw.trim()) {
+      } else if (extracted !== raw.trim()) {
         e.preventDefault()
         setError('')
         setToken(extracted)
