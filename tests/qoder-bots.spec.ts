@@ -1468,7 +1468,14 @@ describe('Persistent Cloud Computer, Live Browser Frame, Needs Approval Gate & A
     })
     expect(loadedModule?.id).toBe('@qoder-ai/dsh-qoder-bots')
     const exported = loadedModule.factory((id: string) => {
-      if (id === 'react') return { createElement: () => ({}), useState: () => [null, () => {}], useEffect: () => {}, useCallback: (fn: unknown) => fn, useRef: () => ({ current: null }) }
+      if (id === 'react') return {
+        createElement: () => ({}),
+        memo: (component: unknown) => component,
+        useState: () => [null, () => {}],
+        useEffect: () => {},
+        useCallback: (fn: unknown) => fn,
+        useRef: () => ({ current: null }),
+      }
       if (id === 'react-dom') return { createPortal: (node: unknown) => node }
       throw new Error(`Unexpected module ${id}`)
     })

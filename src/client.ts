@@ -214,6 +214,9 @@ export interface DeploymentRunView {
 }
 
 export interface SessionView {
+  readonly agent?: { id?: string } | string
+  readonly agent_id?: string
+  readonly archived_at?: string | null
   readonly id: string
   readonly status: 'idle' | 'running' | 'rescheduling' | 'terminated' | string
   readonly environment_id?: string
@@ -446,6 +449,38 @@ export class QoderCloudClient {
     }, post(signal)) as Promise<unknown> as Promise<MemoryStoreView>)
   }
 
+  memoryVersions(store: string, memory: string, signal: AbortSignal) {
+    return this.call(signal, async () => {
+      const versions = []
+      const rows = this.sdk.memoryStores.memoryVersions.list(store, { memory_id: memory, limit: 20 }, { signal })
+      for await (const row of rows) {
+        const unavailable = !!row.redacted_at || row.operation === 'deleted'
+        versions.push({
+          id: row.id,
+          time: row.created_at,
+          source: row.created_by?.type,
+          session: row.created_by?.type === 'session_actor' ? row.created_by.session_id : undefined,
+          unavailable,
+          content: unavailable ? undefined : row.content,
+        })
+        if (versions.length === 20) break
+      }
+      return versions
+    })
+  }
+
+  memoryVersionContent(store: string, memory: string, version: string, signal: AbortSignal) {
+    return this.call(signal, async () => {
+      const row = await this.sdk.memoryStores.memoryVersions.retrieve(
+        version, { memory_store_id: store, view: 'full' }, { signal },
+      )
+      if (row.id !== version || row.memory_store_id !== store || row.memory_id !== memory) {
+        throw new Error('历史版本与当前记忆文件不匹配')
+      }
+      return row.redacted_at || row.operation === 'deleted' ? null : row.content ?? null
+    })
+  }
+
   listMemories(memoryStoreId: string, signal?: AbortSignal): Promise<CursorPage<MemoryEntryView>> {
     return this.call(signal, async () => {
       const raw = await collect(this.sdk.memoryStores.memories.list(memoryStoreId, { limit: 100 }, { signal: signal ?? null }))
@@ -485,7 +520,11 @@ export class QoderCloudClient {
     return this.call(signal, () => this.sdk.memoryStores.memories.update(memoryId, {
       memory_store_id: memoryStoreId,
       content: params.content,
-      ...params.contentSha256 === undefined ? {} : { content_sha256: params.contentSha256 },
+      // The cloud endpoint checks the top-level digest. Keep the SDK precondition in sync.
+      ...params.contentSha256 === undefined ? {} : {
+        content_sha256: params.contentSha256,
+        precondition: { type: 'content_sha256' as const, content_sha256: params.contentSha256 },
+      },
     }, post(signal)) as Promise<unknown> as Promise<MemoryEntryView>)
   }
 

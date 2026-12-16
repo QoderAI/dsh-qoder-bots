@@ -14,10 +14,10 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { API_BASE_PATH } from './bot-constants.ts'
-import type { BotManager, BotSelection } from './bot-manager.ts'
-import { BotWorkspaceRunner, projectSessionEventsToMessages } from './bot-workspace.ts'
+import { toBotProfile, type BotManager, type BotSelection } from './bot-manager.ts'
+import { assertSessionOwner, BotWorkspaceRunner } from './bot-workspace.ts'
 import type { QoderCloudClient, SessionView } from './client.ts'
-import type { DreamManager } from './dreams.ts'
+import { compareDream, type DreamManager } from './dreams.ts'
 import { defaultQoderTakeoverUrl, type LiveSessionTracker } from './live-tracker.ts'
 import type { RoutineManager } from './routines.ts'
 import { BUILTIN_BOT_TEMPLATES } from './templates.ts'
@@ -101,14 +101,16 @@ export function createBotApiHandlers(deps: BotApiDeps) {
     }
 
     try {
+      const warnings: string[] = []
+      const failed = <T>(name: string, fallback: T) => () => { warnings.push(name); return fallback }
       const [envsRes, bots, routines, inboxRes, dreamsRes, skillsRes, vaultsRes] = await Promise.all([
-        c.listEnvironments(signal).catch(() => ({ data: [] })),
+        c.listEnvironments(signal).catch(failed('云电脑',{data:[]})),
         deps.manager.listBots(c, signal),
-        deps.routines.listRoutines(c, undefined, signal).catch(() => []),
-        deps.routines.listRunsInbox(c, { limit: 20 }, signal).catch(() => ({ runs: [], deploymentsById: new Map() })),
-        c.listDreams(15, signal).catch(() => ({ data: [] })),
-        c.listSkills(signal).catch(() => ({ data: [] })),
-        c.listVaults(signal).catch(() => ({ data: [] })),
+        deps.routines.listRoutines(c, undefined, signal).catch(failed('定时任务',[])),
+        deps.routines.listRunsInbox(c, { limit: 20 }, signal).catch(failed('收件箱',{ runs: [], deploymentsById: new Map() })),
+        c.listDreams(15, signal).catch(failed('整理记录',{data:[]})),
+        c.listSkills(signal).catch(failed('技能',{data:[]})),
+        c.listVaults(signal).catch(failed('凭证库',{data:[]})),
       ])
 
       const managedBots = bots.filter(b => b.isManagedBot)
@@ -137,7 +139,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         activeSelection: deps.manager.currentSelection(),
         templates: BUILTIN_BOT_TEMPLATES,
         environments: envsRes.data.filter(e => !e.archived_at),
-        bots: managedBots,
+        bots: managedBots, warnings,
         allAgentsCount: bots.length,
         routines: managedRoutines,
         inboxRuns: enrichedRuns,
@@ -174,10 +176,10 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         ? deps.tracker.getComputer(explicitRemoteId)
         : (localBinding ? undefined : deps.tracker.getComputerByDshSession(dshSessionId))
 
-      const bots = await deps.manager.listBots(c, signal).catch(() => [])
       const activeBotId = explicitBotId ?? localBinding?.botId ?? comp?.botId ?? deps.manager.currentSelection().botId
-      const bot = (activeBotId ? bots.find(b => b.id === activeBotId) : undefined)
-        ?? bots.find(b => b.isManagedBot)
+      const bot = activeBotId ? toBotProfile(await c.getAgent(activeBotId, signal))
+        : (await deps.manager.listBots(c, signal)).find(b => b.isManagedBot)
+      if (explicitBotId && bot?.id !== explicitBotId) throw new Error('Bot 不存在')
 
       const executionMode: 'local' | 'cloud' = localBinding !== undefined ? 'local' : 'cloud'
       const remoteSessionId = executionMode === 'local'
@@ -185,26 +187,24 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         : (explicitRemoteId ?? comp?.remoteSessionId ?? bot?.primarySessionId)
       let remoteSession: SessionView | null = null
       let environmentDetail: unknown = null
+      const warnings: string[] = []
+      const getEnvironment = (id: string) => c.getEnvironment(id, signal).catch(() => { warnings.push('环境状态'); return null })
       let threads: unknown[] = []
       let messages: unknown[] = []
 
       if (remoteSessionId) {
-        const [sess, th, msgs] = await Promise.all([
-          c.getSession(remoteSessionId, signal).catch(() => null),
-          c.listSessionThreads(remoteSessionId, signal).catch(() => ({ data: [] })),
-          includeMessages
-            ? workspace.getMessages(c, remoteSessionId, signal).catch(async () => {
-                const evs = await c.listSessionEvents(remoteSessionId, signal).catch(() => ({ data: [] }))
-                return projectSessionEventsToMessages(evs.data, remoteSessionId, deps.tracker)
-              })
-            : Promise.resolve([]),
+        const sess = await c.getSession(remoteSessionId, signal)
+        if (bot) assertSessionOwner(sess, bot)
+        const [th, msgs] = await Promise.all([
+          c.listSessionThreads(remoteSessionId, signal).catch(() => {warnings.push('子线程');return {data:[]}}),
+          includeMessages ? workspace.getMessages(c, remoteSessionId, signal) : Promise.resolve([]),
         ])
         remoteSession = sess
         threads = th.data
         messages = msgs
         const envIdToFetch = sess?.environment_id ?? bot?.dedicatedEnvId ?? deps.manager.currentSelection().environmentId
         if (envIdToFetch) {
-          environmentDetail = await c.getEnvironment(envIdToFetch, signal).catch(() => null)
+          environmentDetail = await getEnvironment(envIdToFetch)
         }
         if (sess !== null) {
           comp = deps.tracker.ensureComputer({
@@ -215,6 +215,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
             botAvatar: bot?.avatar,
             sessionMetadata: sess.metadata,
           })
+          comp.taskTitle = sess.title ?? undefined
           const activeLocally = workspace.isRunning(remoteSessionId)
           if ((sess.status === 'running' || activeLocally) && comp.status === 'idle') {
             comp.status = 'running'
@@ -225,12 +226,12 @@ export function createBotApiHandlers(deps: BotApiDeps) {
       } else {
         const envIdToFetch = bot?.dedicatedEnvId ?? deps.manager.currentSelection().environmentId
         if (envIdToFetch) {
-          environmentDetail = await c.getEnvironment(envIdToFetch, signal).catch(() => null)
+          environmentDetail = await getEnvironment(envIdToFetch)
         }
       }
 
       let memories: unknown[] = []
-      if (bot?.memoryStoreId) {
+      if (bot?.memoryStoreId && url.searchParams.get('includeMemories') !== '0') {
         const memRes = await c.listMemories(bot.memoryStoreId, signal).catch(() => ({ data: [] }))
         memories = memRes.data
       }
@@ -242,12 +243,13 @@ export function createBotApiHandlers(deps: BotApiDeps) {
       return jsonResponse(200, {
         ok: true,
         configured: true,
-        executionMode,
+        executionMode, warnings,
         localWorkingDirectory: deps.cwd(),
         bot: bot ?? null,
         remoteSessionId: remoteSessionId ?? null,
         remoteSession,
         environment: environmentDetail,
+        startedAt:workspace.startedAt(remoteSessionId),
         slotId: remoteSession?.slot_id ?? null,
         takeoverUrl: remoteSessionId ? (comp?.takeoverUrl ?? defaultQoderTakeoverUrl(remoteSessionId)) : null,
         computer: comp ?? null,
@@ -360,6 +362,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         case 'updateBot': {
           const botId = String(body.botId ?? '').trim()
           const updated = await deps.manager.updateBotConfig(c, botId, {
+            expectedVersion: typeof body.expectedVersion === 'number' ? body.expectedVersion : undefined,
             name: body.name !== undefined ? String(body.name) : undefined,
             description: body.description !== undefined ? String(body.description) : undefined,
             model: body.model !== undefined ? String(body.model) : undefined,
@@ -375,6 +378,14 @@ export function createBotApiHandlers(deps: BotApiDeps) {
 
         case 'archiveBot': {
           const botId = String(body.botId ?? '').trim()
+          if (!botId) throw new Error('请选择 Bot')
+          const { data } = await c.listSessions({agentId:botId,limit:100}, signal)
+          if (data.some(s => !s.archived_at && (
+            ['running', 'rescheduling', 'needs_approval'].includes(s.status) ||
+            workspace.isRunning(s.id) || deps.tracker.getComputer(s.id)?.status === 'needs_approval'
+          ))) {
+            throw new Error('该 Bot 仍有运行中或待审批的任务，暂时无法归档')
+          }
           await c.archiveAgent(botId, signal)
           return jsonResponse(200, { ok: true, archivedId: botId })
         }
@@ -407,7 +418,13 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         case 'openBotComputer': {
           const botId = String(body.botId ?? '').trim()
           const dshSessionId = body.dshSessionId ? String(body.dshSessionId).trim() : undefined
-          const forceReset = Boolean(body.reset)
+          const forceReset = body.reset === true
+          if (forceReset) {
+            const primary = toBotProfile(await c.getAgent(botId, signal)).primarySessionId
+            if (primary && (workspace.isRunning(primary) || deps.tracker.getComputer(primary)?.status === 'needs_approval')) {
+              throw new Error('主任务仍在执行或等待审批，暂时无法重置')
+            }
+          }
           const ensured = forceReset
             ? await deps.manager.resetPrimaryComputerSession(c, botId, signal)
             : await deps.manager.ensurePrimaryComputerSession(c, botId, signal)
@@ -462,6 +479,19 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           return jsonResponse(200, { ok: true, ...out })
         }
 
+        case 'memoryVersions':
+        case 'readMemoryVersion': {
+          const store = String(body.memoryStoreId ?? '').trim()
+          const memory = String(body.memoryId ?? '').trim()
+          if (!store || !memory) throw new Error('请选择记忆库和文件')
+          if (action === 'memoryVersions') {
+            return jsonResponse(200, { ok: true, versions: await c.memoryVersions(store, memory, signal) })
+          }
+          const version = String(body.versionId ?? '').trim()
+          if (!version) throw new Error('请选择历史版本')
+          const content = await c.memoryVersionContent(store, memory, version, signal)
+          return jsonResponse(200, { ok: true, content })
+        }
         case 'readMemory': {
           const storeId = String(body.memoryStoreId ?? '').trim()
           const memoryId = String(body.memoryId ?? '').trim()
@@ -474,6 +504,10 @@ export function createBotApiHandlers(deps: BotApiDeps) {
             botIdOrName: body.botId ? String(body.botId) : undefined,
             path: String(body.path ?? ''),
             content: String(body.content ?? ''),
+            ...typeof body.expectedVersion === 'number' ? { expectedVersion: body.expectedVersion } : {},
+            ...body.expectedStore ? { expectedStore: String(body.expectedStore) } : {},
+            createOnly: body.createOnly === true,
+            ...body.expectedHash ? {expectedHash:String(body.expectedHash)} : {},
           }, signal)
           return jsonResponse(200, { ok: true, ...out })
         }
@@ -482,6 +516,9 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           const out = await deps.manager.deleteBotMemoryEntry(c, {
             botIdOrName: body.botId ? String(body.botId) : undefined,
             pathOrId: String(body.pathOrId ?? ''),
+            ...body.expectedStore ? {expectedStore:String(body.expectedStore)} : {},
+            ...body.expectedHash ? {expectedHash:String(body.expectedHash)} : {},
+            ...typeof body.expectedVersion==='number' ? {expectedVersion:body.expectedVersion} : {},
           }, signal)
           return jsonResponse(200, { ok: true, ...out })
         }
@@ -492,16 +529,25 @@ export function createBotApiHandlers(deps: BotApiDeps) {
             instructions: body.instructions ? String(body.instructions) : undefined,
             waitMs: typeof body.waitMs === 'number' ? body.waitMs : 8_000,
             pollIntervalMs: 800,
+            previewOnly: body.previewOnly === true,
           }, signal)
           return jsonResponse(200, { ok: true, outcome })
         }
 
+        case 'previewDream': {
+          const bot = toBotProfile(await c.getAgent(String(body.botId), signal))
+          if (!bot.lastDreamId || !bot.memoryStoreId) throw new Error('没有可预览的整理记录')
+          const dream = await c.getDream(bot.lastDreamId, signal)
+          const {changes,revision} = await compareDream(c,bot.memoryStoreId,dream,signal)
+          return jsonResponse(200, {ok:true, id:dream.id, changes,revision})
+        }
         case 'applyDream': {
           const outcome = await deps.dreams.applyCompletedDream(
             c,
             body.botId ? String(body.botId) : undefined,
             body.dreamId ? String(body.dreamId) : undefined,
             signal,
+            Array.isArray(body.paths) ? {paths:body.paths.map(String),revision:String(body.revision)} : undefined,
           )
           return jsonResponse(200, { ok: true, outcome })
         }
@@ -544,13 +590,39 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           return jsonResponse(200, { ok: true, report })
         }
 
+        case 'listTasks': {
+          const botId = String(body.botId || '')
+          if (!botId) throw new Error('请先选择 Bot')
+          const {data} = await c.listSessions({agentId:botId, limit:100},signal)
+          const tasks = data.filter(s => !s.archived_at && (s.agent_id ?? (typeof s.agent === 'string' ? s.agent : s.agent?.id) ?? s.metadata?.bot_id) === botId)
+            .map(({id,title,status,usage,created_at,updated_at})=>({id,title,status,usage,created_at,updated_at}))
+          return jsonResponse(200, {ok:true,tasks})
+        }
+        case 'newTask': {
+          const name = String(body.title || '').trim().slice(0,80)
+          if (!name || !body.botId) throw new Error('请输入任务名称和 Bot')
+          const {session} = await deps.manager.ensurePrimaryComputerSession(c,String(body.botId),signal,name)
+          return jsonResponse(200,{ok:true,remoteSessionId:session.id})
+        }
+        case 'archiveTask': {
+          const bot = toBotProfile(await c.getAgent(String(body.botId),signal))
+          const session = await c.getSession(String(body.remoteSessionId),signal)
+          assertSessionOwner(session,bot)
+          if (session.id===bot.primarySessionId || session.status!=='idle' || workspace.isRunning(session.id) || deps.tracker.getComputer(session.id)?.status === 'needs_approval') throw new Error('只能归档空闲的非主任务')
+          await c.archiveSession(session.id,signal)
+          return jsonResponse(200,{ok:true})
+        }
         case 'sendBotMessage': {
           const botId = String(body.botId ?? '').trim()
           const text = String(body.text ?? '').trim()
           const remoteSessionId = body.remoteSessionId ? String(body.remoteSessionId).trim() : undefined
           if (!botId) throw new Error('Missing botId')
           if (!text) throw new Error('Missing message text')
-          const out = await workspace.sendMessage({ botId, text, remoteSessionId }, signal)
+          const files = body.files ?? []
+          if (!Array.isArray(files) || files.length > 10 || files.some(f => !f || typeof f.name !== 'string' || typeof f.type !== 'string' || typeof f.data !== 'string') ||
+              files.reduce((sum,f)=>sum + Buffer.byteLength(f.data,'base64'),0) > 10*1024*1024) throw new Error('附件限 10 个，合计 10 MB')
+          const timeoutMs = Math.min(86400000, Math.max(0, Number(body.timeoutMinutes) || 0) * 60000)
+          const out = await workspace.sendMessage({ botId, text, remoteSessionId, files, timeoutMs }, signal)
           deps.manager.remember({ botId: out.bot.id })
           await deps.persist({ botId: out.bot.id })
           return jsonResponse(200, {
@@ -564,6 +636,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         case 'interruptBotTurn': {
           const remoteSessionId = String(body.remoteSessionId ?? '').trim()
           if (!remoteSessionId) throw new Error('Missing remoteSessionId')
+          if (body.botId) assertSessionOwner(await c.getSession(remoteSessionId, signal), toBotProfile(await c.getAgent(String(body.botId), signal)))
           await workspace.interrupt(remoteSessionId, signal)
           return jsonResponse(200, { ok: true, remoteSessionId })
         }
@@ -571,18 +644,16 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         case 'decideApproval': {
           const toolUseId = String(body.toolUseId ?? '').trim()
           const remoteSessionId = String(body.remoteSessionId ?? '').trim()
-          const decision = body.decision === 'deny' ? 'deny' : 'allow'
+          const decision = body.decision
+          if (decision !== 'allow' && decision !== 'deny') throw new Error('请选择批准或拒绝')
           const denyMessage = body.denyMessage ? String(body.denyMessage) : undefined
           if (!toolUseId || !remoteSessionId) {
             throw new Error('Missing toolUseId or remoteSessionId')
           }
-          // If an active foreground turn is awaiting this approval in LiveSessionTracker, resolving
-          // the tracker wakes `answerPause()` to send `user.tool_confirmation`; otherwise send directly!
-          const hadWaiter = deps.tracker.listPendingApprovals().some(p => p.toolUseId === toolUseId)
+          // A second click or stale tab must never submit a second confirmation.
+          const pending = deps.tracker.listPendingApprovals().find(p => p.toolUseId === toolUseId)
+          if (!pending || pending.remoteSessionId !== remoteSessionId) throw new Error('审批已失效，请刷新')
           deps.tracker.resolvePendingApproval(toolUseId, { decision, denyMessage })
-          if (!hadWaiter) {
-            await c.confirmSessionTool(remoteSessionId, toolUseId, decision, denyMessage, signal)
-          }
           return jsonResponse(200, { ok: true, toolUseId, decision })
         }
 
@@ -619,15 +690,19 @@ export function createBotApiHandlers(deps: BotApiDeps) {
       ])
       const filename = meta.filename || explicitName || `${fileId}.bin`
       const contentType = meta.mime_type || inferMimeType(filename)
-      const safeName = filename.replace(/["\r\n]/g, '_')
-      const disposition = inline || contentType.startsWith('image/') || contentType.startsWith('text/')
-        ? `inline; filename="${safeName}"`
-        : `attachment; filename="${safeName}"`
+      // HTTP header values must be byte strings. Keep the Unicode name in RFC 8187 form.
+      const safeName = filename.replace(/[\x00-\x1f\x7f/\\]/g, '_')
+      const fallback = safeName.replace(/[^\x20-\x7e]|["%]/g, '_')
+      const encoded = encodeURIComponent(safeName).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase())
+      const viewable = /^(?:image\/(?:png|gif|jpeg|webp)|text\/(?:plain|csv|markdown)|application\/json)(?:;|$)/i.test(contentType)
+      const disposition = (inline && viewable ? 'inline' : 'attachment') +
+        '; filename="' + fallback + '"; filename*=UTF-8\'\'' + encoded
       return {
         status: 200,
         headers: {
           'content-type': contentType,
           'content-disposition': disposition,
+          'x-content-type-options': 'nosniff',
           'cache-control': 'private, max-age=300',
         },
         body: bytes,

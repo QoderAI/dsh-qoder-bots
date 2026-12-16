@@ -132,6 +132,7 @@ export interface CreateBotInput {
 }
 
 export interface UpdateBotConfigInput {
+  readonly expectedVersion?: number | undefined
   readonly name?: string | undefined
   readonly description?: string | undefined
   readonly model?: string | undefined
@@ -557,6 +558,9 @@ export class BotManager {
   ): Promise<BotProfile> {
     const agent = await client.getAgent(botId, signal)
     const current = toBotProfile(agent)
+    if (patch.expectedVersion !== undefined && current.version !== patch.expectedVersion) {
+      throw new Error('Bot 设置已更新，请刷新后重新打开设置')
+    }
     const nextRuntime = current.isTeam ? 'cloud' : (patch.defaultRuntime ?? current.defaultRuntime)
     const nextApproval = patch.approvalMode ?? current.approvalMode
     const nextBrowser = patch.browserEnabled ?? current.browserEnabled
@@ -629,6 +633,7 @@ export class BotManager {
     client: QoderCloudClient,
     botId: string,
     signal: AbortSignal,
+    taskTitle?: string,
   ): Promise<{ bot: BotProfile; session: SessionView; environmentId: string; environment?: EnvironmentView | undefined; created: boolean }> {
     const target = await this.resolve(client, undefined, signal, botId)
     let bot = target.bot
@@ -636,7 +641,7 @@ export class BotManager {
     const activeEnvs = active((await client.listEnvironments(signal)).data)
     let chosenEnv = activeEnvs.find(e => e.id === target.environmentId)
     // Prefer a shared Cloud Computer (`config.runtime_mode === "shared"`) whenever available.
-    if (!isSharedCloudComputer(chosenEnv) && bot.dedicatedEnvId === undefined) {
+    if (!taskTitle && !isSharedCloudComputer(chosenEnv) && bot.dedicatedEnvId === undefined) {
       const sharedCandidate = activeEnvs.find(isSharedCloudComputer)
       if (sharedCandidate !== undefined) {
         chosenEnv = sharedCandidate
@@ -648,10 +653,13 @@ export class BotManager {
     const sharedMode = isSharedCloudComputer(chosenEnv)
     const slotId = sharedMode ? desktopSlotIdForBot(bot.id) : undefined
 
-    if (bot.primarySessionId !== undefined) {
-      const existing = await client.getSession(bot.primarySessionId, signal).catch(() => null)
+    if (!taskTitle && bot.primarySessionId !== undefined) {
+      const existing = await client.getSession(bot.primarySessionId, signal).catch((err:unknown) => {
+        if ((err as {status?:number})?.status === 404) return null
+        throw err
+      })
       const matchesSharedUpgrade = !sharedMode || existing?.environment_id === undefined || existing.environment_id === effectiveEnvId
-      if (existing !== null && existing.status !== 'terminated' && matchesSharedUpgrade) {
+      if (existing !== null && !existing.archived_at && existing.status !== 'terminated' && matchesSharedUpgrade) {
         return {
           bot,
           session: existing,
@@ -671,7 +679,7 @@ export class BotManager {
     const baseReq = {
       agent: bot.id,
       environment_id: effectiveEnvId,
-      title: `${bot.avatar} ${bot.name} · Cloud Computer`,
+      title: taskTitle || `${bot.avatar} ${bot.name} · Cloud Computer`,
       metadata: {
         mode: 'bot_computer',
         bot_id: bot.id,
@@ -695,7 +703,7 @@ export class BotManager {
       }
     }
 
-    bot = await this.updateBotConfig(client, bot.id, {
+    if (!taskTitle) bot = await this.updateBotConfig(client, bot.id, {
       primarySessionId: session.id,
     }, signal).catch(() => bot)
 
@@ -720,8 +728,11 @@ export class BotManager {
     const agent = await client.getAgent(botId, signal)
     const current = toBotProfile(agent)
     if (current.primarySessionId !== undefined) {
-      await client.archiveSession(current.primarySessionId, signal).catch(() => {})
-      await this.updateBotConfig(client, botId, { primarySessionId: null }, signal).catch(() => {})
+      const session = await client.getSession(current.primarySessionId, signal)
+      if (session.status === 'needs_approval') throw new Error('主任务正在等待审批，暂时无法重置')
+      if (session.status === 'running' || session.status === 'rescheduling') throw new Error('主任务仍在执行，暂时无法重置')
+      if (!session.archived_at) await client.archiveSession(current.primarySessionId, signal)
+      await this.updateBotConfig(client, botId, { primarySessionId: null }, signal)
     }
     return this.ensurePrimaryComputerSession(client, botId, signal)
   }
@@ -831,7 +842,7 @@ export class BotManager {
   /** Write (create or overwrite) a markdown memory entry in a Bot's persistent Memory Store. */
   async writeBotMemoryEntry(
     client: QoderCloudClient,
-    params: { botIdOrName?: string | undefined; path: string; content: string },
+    params: { botIdOrName?: string | undefined; path: string; content: string; expectedStore?: string; expectedVersion?: number; expectedHash?: string; createOnly?: boolean },
     signal?: AbortSignal,
   ): Promise<{ bot: BotProfile; entry: MemoryEntryView; created: boolean }> {
     const cleanPath = params.path.trim().replace(/^\/+/, '')
@@ -844,9 +855,15 @@ export class BotManager {
       bot = await this.ensureBotMemoryStore(client, bot.id, signal)
     }
     const storeId = bot.memoryStoreId!
-    const existing = inspected.entries.find(e => e.path === cleanPath)
+    if (params.expectedStore && params.expectedStore !== storeId) throw new Error('记忆库已切换，请重新加载后再保存')
+    const existing = inspected.entries.find(e => e.path.replace(/^\/+/, '') === cleanPath)
+    if (params.expectedHash && params.expectedHash !== existing?.content_sha256) throw new Error('此文件已有更新，请核对历史版本后再保存')
+    if (params.createOnly && existing) throw new Error('文件已存在，请更换路径')
+    if (params.expectedVersion !== undefined && existing?.version !== params.expectedVersion) {
+      throw new Error('文件已在其他位置修改，请重新读取并核对草稿')
+    }
     if (existing !== undefined) {
-      const updated = await client.updateMemory(storeId, existing.id, { content: params.content }, signal)
+      const updated = await client.updateMemory(storeId, existing.id, { content: params.content, ...(params.expectedHash ? {contentSha256:params.expectedHash} : {}) }, signal)
       return { bot, entry: updated, created: false }
     }
     const created = await client.createMemory(storeId, { path: cleanPath, content: params.content }, signal)
@@ -856,17 +873,23 @@ export class BotManager {
   /** Delete a memory entry by path or `mem_...` ID from a Bot's persistent Memory Store. */
   async deleteBotMemoryEntry(
     client: QoderCloudClient,
-    params: { botIdOrName?: string | undefined; pathOrId: string },
+    params: { botIdOrName?: string | undefined; pathOrId: string; expectedStore?: string; expectedHash?: string; expectedVersion?: number },
     signal?: AbortSignal,
   ): Promise<{ bot: BotProfile; deletedPath: string; deletedId: string }> {
     const inspected = await this.inspectBotMemories(client, params.botIdOrName, signal)
     if (inspected.bot.memoryStoreId === undefined) {
       throw new Error(`qoder-bots: bot "${inspected.bot.name}" has no attached Memory Store`)
     }
+    if (params.expectedStore && params.expectedStore !== inspected.bot.memoryStoreId) throw new Error('记忆库已切换，请刷新后重试')
     const needle = params.pathOrId.trim().replace(/^\/+/, '')
-    const hit = inspected.entries.find(e => e.path === needle || e.id === params.pathOrId.trim())
+    const hit = inspected.entries.find(e => e.id === params.pathOrId.trim())
+      ?? (params.expectedStore ? undefined : inspected.entries.find(e => e.path === needle))
     if (hit === undefined) {
       throw new Error(`qoder-bots: no memory entry "${params.pathOrId}" found in ${inspected.bot.memoryStoreId}`)
+    }
+    if ((params.expectedVersion !== undefined && params.expectedVersion !== hit.version) ||
+        (params.expectedHash && params.expectedHash !== hit.content_sha256)) {
+      throw new Error('记忆已更新，请刷新后核对再删除')
     }
     await client.deleteMemory(inspected.bot.memoryStoreId, hit.id, signal)
     return { bot: inspected.bot, deletedPath: hit.path, deletedId: hit.id }

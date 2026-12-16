@@ -34,6 +34,7 @@ import type {
 } from './client.ts'
 import { detectRepository } from './git.ts'
 import { repositoryResource } from './run.ts'
+import { nextRuns } from './schedule.ts'
 
 export const DEFAULT_ROUTINE_TIMEZONE = 'Asia/Shanghai'
 
@@ -107,6 +108,7 @@ export interface CreateRoutineInput {
 export interface RoutineRunReport {
   readonly run: DeploymentRunView
   readonly deployment?: DeploymentView | undefined
+  readonly usage?: import('./client.ts').SessionView['usage']
   readonly sessionStatus?: string | undefined
   readonly finalMessage?: string | undefined
   readonly artifacts: readonly { fileId: string; name: string; size?: number }[]
@@ -138,20 +140,12 @@ function extractEventText(content: unknown): string {
 }
 
 /** Validate basic 5-field POSIX cron syntax before hitting the gateway for clearer error feedback. */
-export function validatePosixCron5(expr: string): string | undefined {
-  const trimmed = expr.trim()
-  if (trimmed.startsWith('@')) {
-    return `shortcut "${trimmed}" is not supported; use a 5-field POSIX cron like "0 9 * * *"`
-  }
-  const parts = trimmed.split(/\s+/)
-  if (parts.length !== 5) {
-    return `expected a 5-field POSIX cron expression (minute hour dom month dow), got ${parts.length} field(s): "${trimmed}"`
-  }
-  if (/[LW#?]/.test(trimmed)) {
-    return `cron special characters L, W, #, ? are not supported in "${trimmed}"`
-  }
+export function validatePosixCron5(expr: string, timezone=DEFAULT_ROUTINE_TIMEZONE): string | undefined {
+  try { nextRuns(expr, timezone) }
+  catch (err) { return err instanceof Error ? err.message : String(err) }
   return undefined
 }
+
 
 export function formatRoutineLine(dep: DeploymentView): string {
   const state = dep.status === 'active' ? '🟢 active' : '⏸️ paused'
@@ -212,7 +206,7 @@ export class RoutineManager {
     if (taskPrompt.length === 0) throw new Error('qoder-bots: routine taskPrompt must not be empty')
 
     if (input.cronExpression !== undefined && input.cronExpression.trim().length > 0) {
-      const cronErr = validatePosixCron5(input.cronExpression)
+      const cronErr = validatePosixCron5(input.cronExpression,input.timezone?.trim() || DEFAULT_ROUTINE_TIMEZONE)
       if (cronErr !== undefined) throw new Error(`qoder-bots: invalid cron_expression — ${cronErr}`)
     }
 
@@ -349,7 +343,7 @@ export class RoutineManager {
     return {
       run,
       deployment,
-      sessionStatus: session.status,
+      sessionStatus: session.status, usage: session.usage,
       ...finalMessage !== undefined ? { finalMessage } : {},
       artifacts,
     }

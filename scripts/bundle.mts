@@ -31,6 +31,13 @@ const shared: BuildOptions = {
 
 await Promise.all([
   build({
+    entryPoints: [resolve(root, 'src/ui/studio.jsx')],
+    bundle: true, format: 'iife', target: 'es2022', platform: 'browser',
+    loader: { '.css': 'text' },
+    banner: { js: '// Generated from src/ui/studio.jsx by npm run build.' },
+    outfile: resolve(root, 'client.js'),
+  }),
+  build({
     ...shared,
     entryPoints: [resolve(root, 'lib/types/index.js')],
     outfile: resolve(root, 'lib/index.js'),

@@ -34,7 +34,8 @@
     "lib/bot-route.js",
     "/client.js",
     "cordis.patch.yml",
-    "lib/types/**/*.d.ts"
+    "lib/types/**/*.d.ts",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "license": "MIT",
   "author": "Qoder",
@@ -62,7 +63,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/bundle.mts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --experimental-transform-types --test tests/*.spec.ts",
+    "test": "node --import tsx --test tests/*.spec.ts",
+    "test:web": "node tests/web-smoke.cjs",
     "prepack": "npm run build"
   },
   "peerDependencies": {
@@ -93,7 +95,15 @@
     "@deepseek-ai/dsh-user-questions": "^0.2.1-alpha.4",
     "@deepseek-ai/schemastery": "3.18.5-alpha.2",
     "@types/node": "^22.10.0",
+    "axe-core": "^4.10.3",
+    "croner": "^9.1.0",
+    "diff": "^8.0.4",
     "esbuild": "^0.28.2",
+    "lucide": "^0.525.0",
+    "markdown-it": "^14.3.3",
+    "papaparse": "^5.5.3",
+    "playwright": "^1.65.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.0"
   },
   "overrides": {
