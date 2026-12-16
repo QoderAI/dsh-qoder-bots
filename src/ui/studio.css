@@ -3,17 +3,17 @@
 .qb-confirm {
   --surface: var(--dsw-alias-bg-base, Canvas);
   --ink: var(--dsw-alias-label-primary, CanvasText);
-  --accent: color-mix(in srgb, #4381ee 68%, var(--ink));
-  --solid: #285ac0;
-  --muted: color-mix(in srgb, var(--ink) 67%, var(--surface));
-  --line: color-mix(in srgb, var(--ink) 12%, var(--surface));
-  --rule: color-mix(in srgb, var(--ink) 8%, var(--surface));
-  --soft: color-mix(in srgb, var(--ink) 4%, var(--surface));
-  --frame: color-mix(in srgb, #7185ad 8%, var(--surface));
-  --tint: color-mix(in srgb, var(--solid) 8%, var(--surface));
+  --accent: color-mix(in srgb, #3a78ec 72%, var(--ink));
+  --solid: #2457be;
+  --muted: color-mix(in srgb, var(--ink) 74%, var(--surface));
+  --line: color-mix(in srgb, var(--ink) 16%, var(--surface));
+  --rule: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  --soft: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  --frame: color-mix(in srgb, #7185ad 10%, var(--surface));
+  --tint: color-mix(in srgb, var(--solid) 11%, var(--surface));
   --danger: color-mix(in srgb, #db3737 82%, var(--ink));
   --green: color-mix(in srgb, #138568 85%, var(--ink));
-  --amber: color-mix(in srgb, #c56a04 75%, var(--ink));
+  --amber: color-mix(in srgb, #c56a04 78%, var(--ink));
   color: var(--ink);
   font: inherit;
   font-size: 14px;
@@ -236,6 +236,8 @@
 }
 .qb .qb-notice > span {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .qb .qb-error {
   color: var(--danger);
@@ -321,6 +323,9 @@
 }
 .qb [data-state='failed'] {
   color: var(--danger);
+}
+.qb [data-state='offline'] {
+  color: var(--muted);
 }
 .qb .qb-quick {
   width: clamp(180px, 26%, 360px);

@@ -35,11 +35,19 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
   }
 
   function Editor({ bot, store, entry, saved, notify, saving, setSaving }) {
+    const mounted = React.useRef(true)
+    React.useEffect(() => {
+      mounted.current = true
+      return () => {
+        mounted.current = false
+      }
+    }, [])
     const fresh = !entry
     const key = 'memory.' + bot.id + '.' + store + '.' + (entry?.id || 'new')
     const [path, setPath] = useDraft(key + '.path', entry?.path || '')
+    const entryKey = entry?.id ? (store || '') + ':' + entry.id : null
     const [detail, reload, error] = usePolling(
-      entry?.id,
+      entryKey,
       async (signal) =>
         entry.content != null
           ? entry
@@ -51,7 +59,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
     const [version, setVersion] = useDraft(key + '.version')
     const [showVersions, toggleVersions] = React.useState(false)
     const [history, fetchHistory, historyError] = usePolling(
-      showVersions && entry?.id,
+      showVersions && entryKey,
       (signal) => api('memoryVersions', { memoryStoreId: store, memoryId: entry.id }, signal),
       () => 0,
     )
@@ -77,10 +85,12 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
     )
     const save = async () => {
       if (saving || !path.trim() || !dirty || conflict) return
+      const targetBotId = bot.id
+      const targetPath = path.trim().replace(/^\/+/, '')
       setSaving(true)
       try {
         await api('writeMemory', {
-          botId: bot.id,
+          botId: targetBotId,
           path,
           content: value,
           createOnly: fresh,
@@ -90,7 +100,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
         })
         clear()
         setPath(null)
-        await saved(path.trim().replace(/^\/+/, ''))
+        if (mounted.current) await saved(targetPath)
         notify('ok', '记忆已保存')
       } catch (err) {
         notify('err', err.message)
@@ -311,7 +321,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
           <div>
             <h2>长期记忆</h2>
             <p>
-              {bot.name} · {list.length} 个文件
+              {bot.name} · {list.length} 个文件 · 跨任务持久记住偏好与上下文；点击「整理记忆」可自动从近期会话提炼要点
             </p>
           </div>
           <div className="qb-row">
@@ -343,7 +353,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
         </header>
         {preview && (
           <div>
-            <p>来源 · Dream {preview.id}，核对后再应用。未保存草稿保留在原库。</p>
+            <p>记忆整理预览（快照 {preview.id}）· 勾选要采纳的变更后应用，未保存草稿保留在原库。</p>
             {preview.changes.map((c) => (
               <details key={c.path}>
                 <summary>
@@ -440,7 +450,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
           </div>
         )}
         <Editor
-          key={(data.store?.id || '') + (file?.id || 'new') + (file?.content_sha256 || file?.version || '')}
+          key={bot.id + ':' + (data.store?.id || '') + ':' + (file?.id || 'new') + ':' + (file?.content_sha256 || file?.version || '')}
           bot={bot}
           store={data.store?.id}
           entry={file}

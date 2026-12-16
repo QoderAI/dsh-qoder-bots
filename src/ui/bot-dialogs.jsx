@@ -125,8 +125,8 @@ export function botDialogs(React, { Icon, Action, Dialog, Notice }) {
         !(await confirmAction(
           reset ? '重置主任务？' : '归档 ' + original.name + '？',
           reset
-            ? '当前主会话将被归档，未保存的工作可能丢失。保留独立任务和长期记忆。'
-            : '归档后此 Bot 将从列表移除。请先检查关联的定时任务。',
+            ? '当前主会话将被归档，未保存的工作可能丢失；独立任务和长期记忆不受影响。重置后新开启的主任务将按实际运行消耗 Qoder Credits。'
+            : '归档后此 Bot 将从工作台列表移除，关联的云端资源停止继续派发新任务。请先检查关联的定时任务。',
           reset ? '重置主任务' : '归档 Bot',
         ))
       )
@@ -218,7 +218,7 @@ export function botDialogs(React, { Icon, Action, Dialog, Notice }) {
               {team ? (
                 <>
                   <p className="qb-help">
-                    选择已有 Bot，或通过模板新建成员。协作组会将任务分发给选中的成员。
+                    协作组由一名「统筹负责人」自动拆解目标、并行分派给所选成员执行并汇总结论。适合「代码评审 + 安全检查」「多源检索 + 报告撰写」等复合任务。
                   </p>
                   <ResourceList
                     title="已有 Bot"

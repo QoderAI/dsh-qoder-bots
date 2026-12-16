@@ -20,7 +20,7 @@
 import { API_BASE_PATH } from './bot-constants.ts'
 import { toBotProfile, type BotManager, type BotProfile } from './bot-manager.ts'
 import type { CustomToolHandler } from './bot-mode.ts'
-import { delay, type QoderCloudClient, type SessionEvent } from './client.ts'
+import { delay, type QoderCloudClient, type SessionEvent, type SessionThreadView } from './client.ts'
 import { CaptureSequence, isImageFilename, type ApprovalDecision, type DeliveredArtifactItem, type LiveSessionTracker } from './live-tracker.ts'
 
 export interface BotWorkspaceStep {
@@ -51,6 +51,14 @@ export interface BotWorkspaceMessage {
   readonly streaming?: boolean | undefined
   readonly error?: string | undefined
   readonly timestamp?: string | undefined
+}
+
+export interface EnrichedSessionThreadView extends SessionThreadView {
+  readonly task: string | null
+  readonly tasks: readonly string[]
+  readonly result: string | null
+  readonly results: readonly string[]
+  readonly stopReason?: string | null | undefined
 }
 
 export interface BotWorkspaceRunnerDeps {
@@ -387,6 +395,139 @@ export function projectSessionEventsToMessages(
   return messages
 }
 
+/**
+ * Correlate `listSessionThreads` rows with `session.thread_created`,
+ * `agent.thread_message_sent` (delegated task), `agent.thread_message_received`
+ * (reported execution result), and `session.thread_status_idle` events.
+ */
+export function enrichThreadsFromEvents(
+  threads: readonly SessionThreadView[],
+  events: readonly SessionEvent[],
+): EnrichedSessionThreadView[] {
+  interface ThreadAcc {
+    id: string
+    sessionId: string
+    agentName?: string | undefined
+    status?: string | undefined
+    createdAt?: string | undefined
+    stopReason?: string | undefined
+    tasks: string[]
+    results: string[]
+  }
+
+  const byId = new Map<string, ThreadAcc>()
+  for (const t of threads) {
+    byId.set(t.id, {
+      id: t.id,
+      sessionId: t.session_id,
+      agentName: t.agent?.name,
+      status: t.status,
+      createdAt: t.created_at,
+      tasks: [],
+      results: [],
+    })
+  }
+
+  const ensure = (id: string, sessionId = ''): ThreadAcc => {
+    let hit = byId.get(id)
+    if (!hit) {
+      hit = { id, sessionId, tasks: [], results: [] }
+      byId.set(id, hit)
+    }
+    return hit
+  }
+
+  const findIdByName = (name: unknown): string | undefined => {
+    if (typeof name !== 'string' || name.trim().length === 0) return undefined
+    let matched: string | undefined
+    for (const acc of byId.values()) {
+      if (acc.agentName === name) matched = acc.id
+    }
+    return matched
+  }
+
+  for (const ev of events) {
+    const ts = typeof ev.processed_at === 'string'
+      ? ev.processed_at
+      : (typeof ev.created_at === 'string' ? ev.created_at : undefined)
+    switch (ev.type) {
+      case 'session.thread_created': {
+        const tid = typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined
+        if (tid) {
+          const acc = ensure(tid)
+          if (typeof ev.agent_name === 'string' && !acc.agentName) acc.agentName = ev.agent_name
+          if (!acc.status) acc.status = 'running'
+          if (!acc.createdAt && ts) acc.createdAt = ts
+        }
+        break
+      }
+      case 'agent.thread_message_sent': {
+        const tid = (typeof ev.to_session_thread_id === 'string' ? ev.to_session_thread_id : undefined)
+          ?? (typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined)
+          ?? findIdByName(ev.to_agent_name)
+        const text = extractText(ev.content).trim()
+        if (tid && text.length > 0) {
+          const acc = ensure(tid)
+          if (typeof ev.to_agent_name === 'string' && !acc.agentName) acc.agentName = ev.to_agent_name
+          acc.tasks.push(text)
+        }
+        break
+      }
+      case 'agent.thread_message_received': {
+        const tid = (typeof ev.from_session_thread_id === 'string' ? ev.from_session_thread_id : undefined)
+          ?? (typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined)
+          ?? findIdByName(ev.from_agent_name)
+        const text = extractText(ev.content).trim()
+        if (tid && text.length > 0) {
+          const acc = ensure(tid)
+          if (typeof ev.from_agent_name === 'string' && !acc.agentName) acc.agentName = ev.from_agent_name
+          acc.results.push(text)
+        }
+        break
+      }
+      case 'session.thread_status_idle': {
+        const tid = typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined
+        if (tid) {
+          const acc = ensure(tid)
+          if (typeof ev.agent_name === 'string' && !acc.agentName) acc.agentName = ev.agent_name
+          acc.status = acc.status ?? 'idle'
+          acc.stopReason = ev.stop_reason?.type ?? 'end_turn'
+        }
+        break
+      }
+      case 'session.thread_status_terminated': {
+        const tid = typeof ev.session_thread_id === 'string' ? ev.session_thread_id : undefined
+        if (tid) ensure(tid).status = 'terminated'
+        break
+      }
+      default:
+        break
+    }
+  }
+
+  const threadById = new Map(threads.map(t => [t.id, t]))
+  const out: EnrichedSessionThreadView[] = []
+  for (const acc of byId.values()) {
+    const raw = threadById.get(acc.id)
+    const agent = raw?.agent ?? (acc.agentName ? { name: acc.agentName } : undefined)
+    const createdAt = raw?.created_at ?? acc.createdAt
+    out.push({
+      id: acc.id,
+      session_id: raw?.session_id ?? acc.sessionId,
+      ...raw?.parent_thread_id !== undefined ? { parent_thread_id: raw.parent_thread_id } : {},
+      status: raw?.status ?? acc.status ?? 'idle',
+      ...agent !== undefined ? { agent } : {},
+      ...createdAt !== undefined ? { created_at: createdAt } : {},
+      task: acc.tasks.at(-1) ?? null,
+      tasks: acc.tasks,
+      result: acc.results.at(-1) ?? null,
+      results: acc.results,
+      stopReason: acc.stopReason ?? null,
+    })
+  }
+  return out
+}
+
 interface PendingToolRecord {
   readonly type: string
   readonly name: string
@@ -629,6 +770,21 @@ export class BotWorkspaceRunner {
       })
     }
     return projected
+  }
+
+  async enrichThreads(
+    client: QoderCloudClient,
+    remoteSessionId: string | undefined,
+    threads: readonly SessionThreadView[],
+    signal?: AbortSignal,
+  ): Promise<EnrichedSessionThreadView[]> {
+    if (!remoteSessionId) return enrichThreadsFromEvents(threads, [])
+    let events = this.history.get(remoteSessionId)?.events
+    if (!events && threads.length > 0) {
+      const fetched = await client.listSessionEvents(remoteSessionId, signal).catch(() => ({ data: [] as SessionEvent[] }))
+      events = fetched.data
+    }
+    return enrichThreadsFromEvents(threads, events ?? [])
   }
 
   private async followInBackground(

@@ -7,7 +7,7 @@ import { navigation } from './navigation.jsx'
 import { makeHooks } from './hooks.js'
 import { outputComponents } from './output.jsx'
 import { confirmAction } from './confirm.js'
-import { connectionLabel, taskStatus } from './status.js'
+import { connectionLabel, connectionTone, taskStatus } from './status.js'
 import { createPanelRegistry, taskItems, mergeApprovals, latestBot } from './workbench.js'
 import { chatPanel } from './chat.jsx'
 import { taskPanel } from './tasks.jsx'
@@ -49,7 +49,7 @@ window.__ModuleLoader__.load({
       )
     }
     const ui = { ...controls(React), ...makeHooks(React), ...outputComponents(React) }
-    const { useDraft, usePolling, Notice, Environment, Blank, Action, Icon } = ui
+    const { useDraft, usePolling, Notice, Environment, AuthDialog, Blank, Action, Icon } = ui
     const { Toolbar, Navigation, Roster, QuickFind } = navigation(React, ui)
     const { Inbox, Routines, Approval } = operations(React, ui)
     const { Computer, Divider } = computerPanel(React, ui)
@@ -79,6 +79,17 @@ window.__ModuleLoader__.load({
         selectQueue = React.useRef(Promise.resolve())
       const panelId = React.useId()
       const [width, resize] = React.useState(0)
+      const [online, setOnline] = React.useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
+      React.useEffect(() => {
+        const onUp = () => setOnline(true)
+        const onDown = () => setOnline(false)
+        window.addEventListener('online', onUp)
+        window.addEventListener('offline', onDown)
+        return () => {
+          window.removeEventListener('online', onUp)
+          window.removeEventListener('offline', onDown)
+        }
+      }, [])
       React.useLayoutEffect(() => {
         const ro = new ResizeObserver(([e]) => resize(e.contentRect.width))
         ro.observe(root.current)
@@ -151,7 +162,8 @@ window.__ModuleLoader__.load({
       const submitting = React.useRef(new Set()).current
       const [, repaint] = React.useReducer((i) => i + 1, 0)
       const sending = submitting.has(scope)
-      const label = connectionLabel(dash, bot, workspace, problem, sending)
+      const label = connectionLabel(dash, bot, workspace, problem, sending, online)
+      const tone = connectionTone(dash, workspace, status, problem, online)
       const compact = width < 740
       const view = !bot || section !== 'workspace' || (compact && mode === 'split') ? 'chat' : mode
       const overlay = view === 'desktop' || compact || (view === 'split' && width < 1000)
@@ -325,7 +337,8 @@ window.__ModuleLoader__.load({
             {panelCss}
           </style>
           <Toolbar
-            {...{ bot, panelId, toggleComputer, roster, status, label }}
+            {...{ bot, panelId, toggleComputer, roster, label }}
+            status={tone}
             view={section === 'workspace' ? view : ''}
             openMenu={() => (overlay ? setDrawer(!roster) : setVisible(!roster))}
             openSearch={() => show('quick')}
@@ -352,15 +365,22 @@ window.__ModuleLoader__.load({
                   settings={() => show('settings')}
                 />
               )}
-              {(problem || warnings.length > 0) && (
+              {(!online || problem || warnings.length > 0) && (
                 <Notice error onRetry={retry}>
-                  {problem
-                    ? label === '凭证失效'
-                      ? '凭证失效，请更新 QODER_PAT 后重启服务'
-                      : '未能同步 · ' + problem
-                    : warnings.join('、') + '加载失败'}{' '}
+                  {!online
+                    ? '当前网络已断开，恢复连接后将自动同步'
+                    : problem
+                      ? label === '凭证失效'
+                        ? '凭证失效，请重新配置访问凭证或更新 QODER_PAT'
+                        : '未能同步 · ' + problem
+                      : warnings.join('、') + '加载失败'}{' '}
                   {syncedAt && '上次同步 ' + new Date(syncedAt).toLocaleTimeString()}
-                  {adopted && <button onClick={() => openTask(null)}>返回主任务</button>}
+                  {label === '凭证失效' && (
+                    <button type="button" onClick={() => show('auth')}>
+                      配置凭证
+                    </button>
+                  )}
+                  {adopted && <button type="button" onClick={() => openTask(null)}>返回主任务</button>}
                 </Notice>
               )}
               {missingApproval && !problem && ['workspace', 'inbox'].includes(section) && (
@@ -389,12 +409,22 @@ window.__ModuleLoader__.load({
                       icon="KeyRound"
                       title="连接 Qoder Cloud"
                       action={
-                        <Action icon="RefreshCw" onClick={retry}>
-                          重新检查
-                        </Action>
+                        <div className="qb-row">
+                          <Action
+                            className="qb-primary"
+                            icon="KeyRound"
+                            data-testid="qoder-open-auth-modal-btn"
+                            onClick={() => show('auth')}
+                          >
+                            配置访问凭证
+                          </Action>
+                          <Action icon="RefreshCw" onClick={retry}>
+                            重新检查
+                          </Action>
+                        </div>
                       }
                     >
-                      请在 ~/.dsh/.env 配置 QODER_PAT，然后重启 dsh Web。
+                      可直接在此配置 Personal Access Token（免重启生效），或在 ~/.dsh/.env 中设置 QODER_PAT。
                     </Blank>
                   ) : canDisplay ? (
                     <Page key={activePanel.global ? section : botId} {...context} />
@@ -440,6 +470,15 @@ window.__ModuleLoader__.load({
           )}
           {modal === 'env' && (
             <Environment Portal={Portal} dash={dash} refresh={retry} useDraft={useDraft} notify={notify} onClose={close} />
+          )}
+          {modal === 'auth' && (
+            <AuthDialog
+              Portal={Portal}
+              baseURL={dash?.baseURL}
+              refresh={retry}
+              notify={notify}
+              onClose={close}
+            />
           )}
           {['create', 'team', 'settings'].includes(modal) && (
             <BotDialog

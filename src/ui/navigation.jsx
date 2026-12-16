@@ -259,6 +259,7 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
             { id: 'env', title: '选择云电脑', icon: 'Cloud', group: '操作', run: () => show('env') },
           ]
         : []),
+      { id: 'auth', title: '配置 Qoder Cloud 凭证', icon: 'KeyRound', group: '操作', run: () => show('auth') },
       ...bots.map((b) => ({ id: b.id, title: b.name, icon: botIcon(b), group: 'Bot', run: () => choose(b) })),
       ...items.map((t) => ({
         id: t.id,

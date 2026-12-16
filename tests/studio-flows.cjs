@@ -110,8 +110,31 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         remoteSessionId: session,
         environment: env,
         computer: { status: 'idle' },
+        threads: [
+          {
+            id: 'sthr_worker_01',
+            status: 'idle',
+            agent: { name: 'dsh-bot-researcher-long-worker-identifier' },
+            task: '检索 E2B 与 Daytona 云沙箱架构差异',
+            result: '**调研结论**：均支持快照恢复与隔离执行。',
+          },
+        ],
         pendingApprovals: approvals.filter((a) => a.remoteSessionId === session),
-        messages: [{ id: 'm1', role: 'assistant', text: '任务记录 ' + task.title, steps: [], artifacts: [] }],
+        messages: [
+          {
+            id: 'm1',
+            role: 'assistant',
+            text: '任务记录 ' + task.title,
+            steps: [
+              {
+                id: 'st1',
+                title: '↙ 收到 Worker 汇报 ← dsh-bot-researcher-long-worker-identifier',
+                detail: '均支持快照恢复与隔离执行。',
+              },
+            ],
+            artifacts: [],
+          },
+        ],
       })
     }
     const body = r.postDataJSON()
@@ -206,6 +229,13 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         tasks.push({ id, title: body.title, status: 'idle' })
         return data({ remoteSessionId: id })
       }
+      case 'configureAuth': {
+        if (body.token !== 'pt-valid-ui-token') {
+          return route.fulfill({ status: 400, json: { ok: false, error: '凭证校验失败：Token 无效或已失效' } })
+        }
+        configured = true
+        return data({ persisted: true, baseURL: 'https://api.qoder.com/api/v1/cloud' })
+      }
       default:
         return route.fulfill({ status: 409, json: { ok: false, error: 'Unexpected action ' + body.action } })
     }
@@ -253,6 +283,9 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
     await id('msg-assistant').getByText('任务记录 主任务').waitFor()
     await shot('home')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await shot('home-dark')
+    await page.emulateMedia({ colorScheme: 'light' })
     await button('选择云电脑').click()
     const environment = page.getByRole('dialog', { name: '选择云电脑' })
     await environment.getByRole('searchbox').waitFor()
@@ -262,6 +295,11 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     const compose = id('bot-composer-input')
     await id('toggle-computer').click()
     await shot('cloud-side')
+    await button('子线程 (1)').click()
+    await root.getByText('检索 E2B 与 Daytona 云沙箱架构差异').waitFor()
+    await root.getByText('调研结论', { exact: true }).waitFor()
+    await shot('cloud-workers')
+    await button('事件 (1)').click()
     await id('resize-computer').click()
     await shot('cloud-expanded')
     await id('resize-computer').click()
@@ -375,6 +413,10 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await id('bot-card-网页巡检助手').click()
     await tab('memory')
     const editor = id('memory-editor-textarea')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const editorBox1280 = await editor.boundingBox()
+    assert.ok(editorBox1280 && editorBox1280.width >= 700, '1280px memory editor width too narrow: ' + editorBox1280?.width)
+    await page.setViewportSize({ width: 1440, height: 900 })
     await editor.fill('## 修改草稿')
     await button('预览').click()
     await root.getByRole('heading', { name: '修改草稿' }).waitFor()
@@ -488,6 +530,14 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await root.getByText('连接 Qoder Cloud', { exact: true }).waitFor()
     await shot('unconfigured')
+    await id('open-auth-modal-btn').tap()
+    const authDialog = id('auth-modal')
+    await authDialog.waitFor()
+    await shot('auth-modal')
+    await id('auth-pat-input').fill('pt-valid-ui-token')
+    await id('submit-auth').tap()
+    await authDialog.waitFor({ state: 'hidden' })
+    await root.getByText(/已连接 Qoder Cloud/).waitFor()
     assert.deepEqual(actions.filter((a) => a.action === 'sendBotMessage').map((a) => a.botId), ['created-bot'])
     assert.ok(!actions.some((a) => ['archiveBot', 'archiveTask', 'deleteMemory'].includes(a.action)))
     assert.deepEqual(errors, [])

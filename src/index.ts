@@ -58,10 +58,12 @@ import { API_BASE_PATH, BROWSER_TOOLSET, MANAGE_BOT_ROUTINE_TOOL } from './bot-c
 import { ASK_BOT_TOOL_NAME, createAskQoderBotTool } from './bot-tool.ts'
 import {
   BotWorkspaceRunner,
+  enrichThreadsFromEvents,
   projectSessionEventsToMessages,
   type BotWorkspaceArtifact,
   type BotWorkspaceMessage,
   type BotWorkspaceStep,
+  type EnrichedSessionThreadView,
 } from './bot-workspace.ts'
 import { DEFAULT_BASE_URL, QoderCloudClient, QoderCloudError } from './client.ts'
 import { COMMAND_NAME, qoderBotCommand, splitCommandArgs } from './command.ts'
@@ -104,6 +106,7 @@ export {
   SelectionRequiredError,
   createBotApiHandlers,
   detectRepository,
+  enrichThreadsFromEvents,
   findBotTemplate,
   httpsRemote,
   parseAdoptSessionDirective,
@@ -120,6 +123,7 @@ export {
   type BotWorkspaceMessage,
   type BotWorkspaceStep,
   type CustomToolHandler,
+  type EnrichedSessionThreadView,
 }
 
 export const name = 'qoder-bots'
@@ -325,17 +329,107 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
 
+  let runtimeTokenOverride: string | undefined
+  let runtimeBaseURL = resolved.baseURL
+
   const client = async (): Promise<QoderCloudClient | string> => {
-    const token = resolved.token ?? await resolveSecret(ctx, resolved.tokenEnv)
+    const token = runtimeTokenOverride ?? resolved.token ?? await resolveSecret(ctx, resolved.tokenEnv)
     if (token === undefined) {
       return `no Qoder PAT — set ${resolved.tokenEnv} (environment, ~/.dsh/.env, or dsh credentials)`
     }
     return new QoderCloudClient({
-      baseURL: resolved.baseURL,
+      baseURL: runtimeBaseURL,
       token,
       headers: resolved.headers,
       streamReconcileIntervalMs: resolved.streamReconcileIntervalMs,
     })
+  }
+
+  const configureAuth = async (
+    params: { token: string; baseURL?: string | undefined; autoDetectRegion?: boolean | undefined },
+    signal?: AbortSignal,
+  ): Promise<{ persisted: boolean; baseURL: string }> => {
+    const cleanToken = params.token.trim()
+    if (cleanToken.length === 0) {
+      throw new Error('请输入 Personal Access Token')
+    }
+    const requestedURL = (params.baseURL?.trim() || runtimeBaseURL).replace(/\/+$/, '')
+    let parsed: URL
+    try {
+      parsed = new URL(requestedURL)
+    } catch {
+      throw new Error(`网关地址格式不正确：${requestedURL}`)
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('网关地址必须使用 https:// 或 http://')
+    }
+
+    const INTL_URL = 'https://api.qoder.com/api/v1/cloud'
+    const CN_URL = 'https://api.qoder.com.cn/api/v1/cloud'
+    const candidates = [requestedURL]
+    if (params.autoDetectRegion !== false) {
+      if (requestedURL === INTL_URL) candidates.push(CN_URL)
+      else if (requestedURL === CN_URL) candidates.push(INTL_URL)
+    }
+
+    let verifiedURL: string | undefined
+    let lastError: unknown
+    const checkSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
+      : AbortSignal.timeout(12_000)
+    for (const url of candidates) {
+      try {
+        const probe = new QoderCloudClient({
+          baseURL: url,
+          token: cleanToken,
+          headers: resolved.headers,
+          maxRetries: 0,
+        })
+        await probe.listEnvironments(checkSignal)
+        verifiedURL = url
+        break
+      } catch (err: unknown) {
+        lastError = err
+        if (signal?.aborted) throw err
+      }
+    }
+
+    if (verifiedURL === undefined) {
+      const msg = lastError instanceof Error ? lastError.message : String(lastError)
+      if (/401|403|invalid pt-token|token is not active|authentication_error/i.test(msg)) {
+        throw new Error('凭证校验失败：Token 无效或已失效，请确认 PAT 是否正确以及所属站点是否匹配')
+      }
+      throw new Error(`连接 Qoder Cloud 失败：${msg}`)
+    }
+
+    runtimeTokenOverride = cleanToken
+    runtimeBaseURL = verifiedURL
+
+    let persisted = false
+    const credentials = ctx.get('credentials') as {
+      set?: (ref: ReturnType<typeof credentialRef>, value: string) => Promise<void>
+    } | undefined
+    if (typeof credentials?.set === 'function') {
+      try {
+        await credentials.set(credentialRef(resolved.tokenEnv), cleanToken)
+        persisted = true
+      } catch (error: unknown) {
+        ctx.logger.warn('qoder-bots: could not persist PAT to credentials store: %o', error)
+      }
+    }
+
+    const settings = ctx.get('settings')
+    if (settings !== undefined && verifiedURL !== resolved.baseURL) {
+      try {
+        if (settings.describe().some(form => form.ns === entryId)) {
+          await settings.mutate(entryId, [{ op: 'set', path: ['baseURL'], value: verifiedURL }])
+        }
+      } catch (error: unknown) {
+        ctx.logger.warn('qoder-bots: could not persist baseURL to profile settings: %o', error)
+      }
+    }
+
+    return { persisted, baseURL: verifiedURL }
   }
 
   const manager = new BotManager({
@@ -371,8 +465,9 @@ export function apply(ctx: Context, config: Config): void {
     },
   })
   const api = createBotApiHandlers({
-    baseURL: resolved.baseURL,
+    baseURL: () => runtimeBaseURL,
     client,
+    configureAuth,
     manager,
     routines,
     dreams,
