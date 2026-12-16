@@ -996,12 +996,36 @@
   }
 
   // src/ui/confirm.js
+  function trapDialogTab(el, e) {
+    if (!el || e.defaultPrevented || e.key !== "Tab") return;
+    const tabbable = [
+      ...el.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      )
+    ].filter((node) => node.getClientRects().length > 0);
+    if (!tabbable.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = tabbable[0];
+    const last = tabbable[tabbable.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first || !el.contains(document.activeElement)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !el.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
   function confirmAction(title, message, action = "\u786E\u8BA4") {
     return new Promise((resolve) => {
       const dialog = document.createElement("dialog");
       dialog.className = "qb-confirm";
       dialog.setAttribute("data-window-drag-exclude", "");
       dialog.setAttribute("aria-label", title);
+      dialog.addEventListener("keydown", (e) => trapDialogTab(dialog, e));
       const heading2 = document.createElement("strong");
       heading2.textContent = title;
       const description = document.createElement("p");
@@ -1072,7 +1096,7 @@
         children
       );
     }
-    function Dialog({ title, children, onClose, busy = false, className = "", Portal, ...props }) {
+    function Dialog({ title, children, onClose, busy = false, className = "", Portal, onKeyDown, ...props }) {
       const ref = React.useRef(null), heading2 = React.useId();
       React.useLayoutEffect(() => {
         const el = ref.current;
@@ -1080,6 +1104,10 @@
         el.querySelector("[data-initial]")?.focus();
         return () => el.close();
       }, []);
+      const trapTab = (e) => {
+        onKeyDown?.(e);
+        trapDialogTab(ref.current, e);
+      };
       const dialog = /* @__PURE__ */ React.createElement(
         "dialog",
         {
@@ -1087,6 +1115,7 @@
           "data-window-drag-exclude": "",
           "aria-labelledby": heading2,
           className: "qb-modal " + className,
+          onKeyDown: trapTab,
           onCancel: (e) => {
             e.preventDefault();
             if (!busy) onClose();
@@ -7362,6 +7391,7 @@
     dialog.className = "qb-wide";
     dialog.setAttribute("data-window-drag-exclude", "");
     dialog.setAttribute("aria-label", "\u8868\u683C\u9884\u89C8");
+    dialog.addEventListener("keydown", (e) => trapDialogTab(dialog, e));
     const close = document.createElement("button");
     close.textContent = "\u5173\u95ED";
     close.onclick = () => dialog.close();
@@ -7594,7 +7624,11 @@
     WebFetch: "\u8BBF\u95EE\u7F51\u9875",
     WebSearch: "\u641C\u7D22\u7F51\u9875",
     TodoWrite: "\u66F4\u65B0\u6E05\u5355",
-    DeliverArtifacts: "\u4EA4\u4ED8\u6587\u4EF6"
+    DeliverArtifacts: "\u4EA4\u4ED8\u6587\u4EF6",
+    create_agent: "\u5524\u9192\u534F\u4F5C\u6210\u5458",
+    send_message: "\u53D1\u9001\u534F\u4F5C\u6D88\u606F",
+    wait_agent: "\u7B49\u5F85\u6210\u5458\u56DE\u590D",
+    close_agent: "\u7ED3\u675F\u6210\u5458\u4EFB\u52A1"
   };
   function stepTitle(step) {
     const name = step.title?.split("/").at(-1);
@@ -8522,7 +8556,7 @@
                   expectedHash: head
                 });
                 clear();
-                await saved(null);
+                if (mounted.current) await saved(null);
                 notify("ok", "\u5DF2\u5220\u9664 " + path);
               } catch (err) {
                 notify("err", err.message);
@@ -8536,6 +8570,13 @@
       );
     }
     return function Memory({ bot, notify, refresh }) {
+      const mounted = React.useRef(true);
+      React.useEffect(() => {
+        mounted.current = true;
+        return () => {
+          mounted.current = false;
+        };
+      }, []);
       const [busy, setBusy, waiting] = ui.usePending("memory." + bot.id);
       const [data, reload, error2] = usePolling(
         waiting ? null : bot.id,
@@ -8549,6 +8590,7 @@
         setBusy(true);
         try {
           const res = await api(action, { botId: bot.id, ...options });
+          if (!mounted.current) return;
           if (action === "previewDream") {
             setPreview({ ...res, paths: res.changes.map((c) => c.path) });
             return;
@@ -9731,7 +9773,17 @@
               onError: () => fail(true)
             }
           )
-        ), /* @__PURE__ */ React.createElement("dialog", { ref: dialog, "data-window-drag-exclude": "", "aria-label": "\u56FE\u7247\u9884\u89C8" }, /* @__PURE__ */ React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialog.current.close() }, "\u5173\u95ED"), /* @__PURE__ */ React.createElement("img", { alt: item.filename, src })));
+        ), /* @__PURE__ */ React.createElement(
+          "dialog",
+          {
+            ref: dialog,
+            "data-window-drag-exclude": "",
+            "aria-label": "\u56FE\u7247\u9884\u89C8",
+            onKeyDown: (e) => trapDialogTab(dialog.current, e)
+          },
+          /* @__PURE__ */ React.createElement("button", { type: "button", autoFocus: true, onClick: () => dialog.current.close() }, "\u5173\u95ED"),
+          /* @__PURE__ */ React.createElement("img", { alt: item.filename, src })
+        ));
       if (kind === "download" || large)
         return /* @__PURE__ */ React.createElement("small", null, large ? "\u6587\u4EF6\u8D85\u8FC7 1 MB\uFF0C" : "\u6B64\u683C\u5F0F\u6682\u4E0D\u652F\u6301\u9884\u89C8\uFF0C", "\u8BF7\u4E0B\u8F7D\u67E5\u770B\u3002");
       if (text2 === null) return /* @__PURE__ */ React.createElement("small", { role: "status" }, "\u8BFB\u53D6\u6587\u4EF6\u4E2D\u2026");

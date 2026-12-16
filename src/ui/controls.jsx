@@ -1,7 +1,7 @@
 import * as icons from './icons.js'
 import { groupEnvironments } from './status.js'
 import { apiAction } from './api.js'
-import { confirmAction } from './confirm.js'
+import { confirmAction, trapDialogTab } from './confirm.js'
 
 const templates = {
   'web-operator': ['网页操作', 'Globe'],
@@ -48,7 +48,7 @@ export function controls(React) {
       </button>
     )
   }
-  function Dialog({ title, children, onClose, busy = false, className = '', Portal, ...props }) {
+  function Dialog({ title, children, onClose, busy = false, className = '', Portal, onKeyDown, ...props }) {
     const ref = React.useRef(null),
       heading = React.useId()
     React.useLayoutEffect(() => {
@@ -57,12 +57,17 @@ export function controls(React) {
       el.querySelector('[data-initial]')?.focus()
       return () => el.close()
     }, [])
+    const trapTab = (e) => {
+      onKeyDown?.(e)
+      trapDialogTab(ref.current, e)
+    }
     const dialog = (
       <dialog
         ref={ref}
         data-window-drag-exclude=""
         aria-labelledby={heading}
         className={'qb-modal ' + className}
+        onKeyDown={trapTab}
         onCancel={(e) => {
           e.preventDefault()
           if (!busy) onClose()

@@ -380,6 +380,15 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     )
     await id('open-create-modal-btn').click()
     await shot('create')
+    const createDlg = id('create-bot-modal')
+    for (let i = 0; i < 16; i++) {
+      await page.keyboard.press(i < 12 ? 'Tab' : 'Shift+Tab')
+      assert.equal(
+        await createDlg.evaluate((dlg) => dlg.contains(document.activeElement)),
+        true,
+        `Key press #${i + 1} escaped create-bot-modal`,
+      )
+    }
     await id('create-name-input').fill('分析助手')
     assert.ok(await id('submit-create-bot').isDisabled())
     await id('create-name-input').fill('模拟失败')

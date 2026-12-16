@@ -205,7 +205,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           includeMessages ? workspace.getMessages(c, remoteSessionId, signal) : Promise.resolve([]),
         ])
         remoteSession = sess
-        threads = await workspace.enrichThreads(c, remoteSessionId, th.data, signal)
+        threads = await workspace.enrichThreads(c, remoteSessionId, th.data, signal, !includeMessages)
         messages = msgs
         const envIdToFetch = sess?.environment_id ?? bot?.dedicatedEnvId ?? deps.manager.currentSelection().environmentId
         if (envIdToFetch) {

@@ -516,8 +516,17 @@ test('offline, auth failure and unconfigured states never display a green runnin
 
 test('enrichThreadsFromEvents and /computer correlate sub-thread delegated tasks and execution results, and configureAuth connects without restart', async (t) => {
   const enriched = enrichThreadsFromEvents(
-    [{ id: 'sthr_1', session_id: 'sess_1', status: 'idle', agent: { name: 'dsh-bot-researcher' } }],
     [
+      { id: 'sthr_root', session_id: 'sess_1', parent_thread_id: null, status: 'idle', agent: { name: 'dsh-team-coord' } },
+      { id: 'sthr_1', session_id: 'sess_1', parent_thread_id: 'sthr_root', status: 'idle', agent: { name: 'dsh-bot-researcher' } },
+    ],
+    [
+      {
+        id: 'e0',
+        type: 'session.thread_status_idle',
+        session_thread_id: 'sthr_root',
+        stop_reason: { type: 'end_turn' },
+      },
       {
         id: 'e1',
         type: 'agent.thread_message_sent',

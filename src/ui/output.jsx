@@ -1,4 +1,5 @@
 import { renderMarkdown } from './markdown.js'
+import { trapDialogTab } from './confirm.js'
 export function decorateTable(table) {
   for (const cell of table.querySelectorAll('td')) {
     if (/^[+−-]?[¥￥$€]?[\d,.]+(?:%|元)?$/.test(cell.textContent.trim())) cell.classList.add('qb-number')
@@ -15,6 +16,7 @@ export function enlargeTable(table) {
   dialog.className = 'qb-wide'
   dialog.setAttribute('data-window-drag-exclude', '')
   dialog.setAttribute('aria-label', '表格预览')
+  dialog.addEventListener('keydown', (e) => trapDialogTab(dialog, e))
   const close = document.createElement('button')
   close.textContent = '关闭'
   close.onclick = () => dialog.close()

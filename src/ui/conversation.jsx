@@ -14,6 +14,10 @@ const titles = {
   WebSearch: '搜索网页',
   TodoWrite: '更新清单',
   DeliverArtifacts: '交付文件',
+  create_agent: '唤醒协作成员',
+  send_message: '发送协作消息',
+  wait_agent: '等待成员回复',
+  close_agent: '结束成员任务',
 }
 function stepTitle(step) {
   const name = step.title?.split('/').at(-1)

@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import { decorateTable, enlargeTable } from './output.jsx'
+import { trapDialogTab } from './confirm.js'
 
 import { fileKind, previewText } from './file-types.js'
 const maxBytes = 1024 * 1024
@@ -134,7 +135,12 @@ export function makePreview(React, fileUrl, RichText) {
               onError={() => fail(true)}
             />
           </button>
-          <dialog ref={dialog} data-window-drag-exclude="" aria-label="图片预览">
+          <dialog
+            ref={dialog}
+            data-window-drag-exclude=""
+            aria-label="图片预览"
+            onKeyDown={(e) => trapDialogTab(dialog.current, e)}
+          >
             <button type="button" autoFocus onClick={() => dialog.current.close()}>
               关闭
             </button>

@@ -509,6 +509,9 @@ export function enrichThreadsFromEvents(
   const out: EnrichedSessionThreadView[] = []
   for (const acc of byId.values()) {
     const raw = threadById.get(acc.id)
+    if (raw?.parent_thread_id === null && acc.tasks.length === 0 && acc.results.length === 0) {
+      continue
+    }
     const agent = raw?.agent ?? (acc.agentName ? { name: acc.agentName } : undefined)
     const createdAt = raw?.created_at ?? acc.createdAt
     out.push({
@@ -777,12 +780,18 @@ export class BotWorkspaceRunner {
     remoteSessionId: string | undefined,
     threads: readonly SessionThreadView[],
     signal?: AbortSignal,
+    refreshEvents = false,
   ): Promise<EnrichedSessionThreadView[]> {
     if (!remoteSessionId) return enrichThreadsFromEvents(threads, [])
-    let events = this.history.get(remoteSessionId)?.events
-    if (!events && threads.length > 0) {
-      const fetched = await client.listSessionEvents(remoteSessionId, signal).catch(() => ({ data: [] as SessionEvent[] }))
-      events = fetched.data
+    const prior = this.history.get(remoteSessionId)
+    let events = prior?.events
+    if (threads.length > 0 && (!events || refreshEvents)) {
+      const fetched = await client
+        .listSessionEvents(remoteSessionId, signal, prior?.events.at(-1)?.id)
+        .catch(() => ({ data: [] as SessionEvent[] }))
+      events = fetched.data.length > 0
+        ? [...new Map([...(prior?.events ?? []), ...fetched.data].map(e => [e.id, e])).values()]
+        : (prior?.events ?? [])
     }
     return enrichThreadsFromEvents(threads, events ?? [])
   }

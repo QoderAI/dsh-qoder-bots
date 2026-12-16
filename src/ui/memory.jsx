@@ -266,7 +266,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
                     expectedHash: head,
                   })
                   clear()
-                  await saved(null)
+                  if (mounted.current) await saved(null)
                   notify('ok', '已删除 ' + path)
                 } catch (err) {
                   notify('err', err.message)
@@ -283,6 +283,13 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
     )
   }
   return function Memory({ bot, notify, refresh }) {
+    const mounted = React.useRef(true)
+    React.useEffect(() => {
+      mounted.current = true
+      return () => {
+        mounted.current = false
+      }
+    }, [])
     const [busy, setBusy, waiting] = ui.usePending('memory.' + bot.id)
     const [data, reload, error] = usePolling(
       waiting ? null : bot.id,
@@ -296,6 +303,7 @@ export function memoryPanel(React, api, useDraft, usePolling, confirmAction, ui)
       setBusy(true)
       try {
         const res = await api(action, { botId: bot.id, ...options })
+        if (!mounted.current) return
         if (action === 'previewDream') {
           setPreview({ ...res, paths: res.changes.map((c) => c.path) })
           return
