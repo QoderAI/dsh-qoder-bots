@@ -23,7 +23,7 @@
 
 - Node.js 22 或更高版本，以及 npm。
 - DeepSeek Harness 0.2.x 或 0.3.x（`dsh --version` 可查看），或内置对应版本的 Mac / Windows 客户端。
-- Qoder 个人访问令牌（PAT）：登录 [qoder.com](https://qoder.com)，在 Settings → Personal Access Tokens 中创建，形如 `pt-…`，只显示一次。
+- Qoder 个人访问令牌（PAT）：国际站在 [qoder.com/account/integrations](https://qoder.com/account/integrations)、中国站在 [qoder.com.cn/account/integrations](https://qoder.com.cn/account/integrations) 创建，形如 `pt-…`（可在工作台界面内一键跳转生成并粘贴即连，免重启）。
 - 可选：代码仓库令牌。通过 `ask_qoder_bot` / `subagent_qoder_bots` 或定时巡检挂载私有仓库，或要让云端 `git push` 时才需要：
   - GitHub：fine-grained PAT 授予 Contents 读写，或 classic PAT 授予 `repo`。
   - GitLab.com、Gitee 等通用 Git：该平台的个人访问令牌（GitLab 需要 `read_repository` 和 `write_repository`），并在插件配置里写上用户名 `gitUsername`。
@@ -51,13 +51,16 @@
 
    安装时 dsh 会用 pnpm 从 npm 源拉取插件的运行时依赖 [Qoder Cloud Agents TypeScript SDK](https://github.com/QoderAI/qoder-cloud-agents-sdk-ts)，需要能访问 npm 源或其镜像。
 
-3. 把令牌写进 `~/.dsh/.env`，不要写进仓库或 yml 配置：
+3. 配置 Qoder 访问凭证（任选一种）：
 
-   ```bash
-   echo 'QODER_PAT=pt-<your-qoder-pat>' >> ~/.dsh/.env
-   echo 'QODER_GIT_TOKEN=<your-git-token>' >> ~/.dsh/.env   # 不挂载私有仓库或不推送代码可不配
-   chmod 600 ~/.dsh/.env
-   ```
+   - **界面内一键配置（推荐，免重启）**：打开 Bots 工作台，点击「前往 Qoder 生成令牌」直接打开 Qoder 控制台创建并复制 `pt-…` 令牌，切回工作台点「粘贴剪贴板并连接」（或直接按 `⌘V / Ctrl+V`）即可自动校验并持久化到 DSH 凭证库。
+   - **自动复用本机 Qoder CLI / SDK 环境变量**：若本机或 `~/.dsh/.env` 已配置 `QODER_PAT`、`QODER_PERSONAL_ACCESS_TOKEN` 或 `QODER_ACCESS_TOKEN`（及可选的 `QODER_BASE_URL`），插件会自动识别直连：
+
+     ```bash
+     echo 'QODER_PAT=pt-<your-qoder-pat>' >> ~/.dsh/.env
+     echo 'QODER_GIT_TOKEN=<your-git-token>' >> ~/.dsh/.env   # 不挂载私有仓库或不推送代码可不配
+     chmod 600 ~/.dsh/.env
+     ```
 
 4. 通用 Git（GitHub 或纯云电脑桌面场景跳过）：打开 `~/.dsh/profiles/web/cordis.patch.yml`，加上用户名。文件里已有 `id: qoder-bots` 时只在它的 `config` 下补字段；文件只有一行 `[]` 时先删掉它：
 

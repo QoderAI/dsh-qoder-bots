@@ -17,6 +17,39 @@ export function isAuthError(error) {
   return typeof error === 'string' && AUTH_ERROR_RE.test(error)
 }
 
+export function patConsoleUrl(baseURL) {
+  if (typeof baseURL === 'string') {
+    try {
+      const { hostname } = new URL(baseURL)
+      if (hostname === 'qoder.com.cn' || hostname.endsWith('.qoder.com.cn')) {
+        return 'https://qoder.com.cn/account/integrations'
+      }
+    } catch {
+      if (baseURL.includes('qoder.com.cn')) return 'https://qoder.com.cn/account/integrations'
+    }
+  }
+  return 'https://qoder.com/account/integrations'
+}
+
+const PAT_SHAPE_RE = /^pt-[A-Za-z0-9._~+/=-]{12,}$/
+
+export function isPatToken(value) {
+  return typeof value === 'string' && PAT_SHAPE_RE.test(value.trim())
+}
+
+export function extractPatToken(raw) {
+  if (typeof raw !== 'string') return ''
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  const ptMatch = trimmed.match(/(?:^|[\s'":=])(pt-[A-Za-z0-9._~+/=-]{8,})(?=$|[\s'"])/)
+  if (ptMatch) return ptMatch[1]
+  const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z_][A-Z0-9_]*\s*=\s*(?!=)(['"]?)([^\s'"]+)\1$/)
+  if (assignMatch) return assignMatch[2].trim()
+  const bearerMatch = trimmed.match(/^Bearer\s+([^\s'"]+)$/i)
+  if (bearerMatch) return bearerMatch[1].trim()
+  return trimmed.replace(/^['"]+|['"]+$/g, '').trim()
+}
+
 export function connectionLabel(dash, bot, view, error, sending, online = true) {
   if (!online) return '网络已断开'
   if (error) return isAuthError(error) ? '凭证失效' : '同步失败'

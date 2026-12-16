@@ -13,7 +13,16 @@ import {
   projectSessionEventsToMessages,
 } from '../src/index.ts'
 import { renderMarkdown } from '../src/ui/markdown.js'
-import { connectionLabel, connectionTone, groupEnvironments, rosterSummary, taskStatus } from '../src/ui/status.js'
+import {
+  connectionLabel,
+  connectionTone,
+  extractPatToken,
+  groupEnvironments,
+  isPatToken,
+  patConsoleUrl,
+  rosterSummary,
+  taskStatus,
+} from '../src/ui/status.js'
 
 test('unknown credentials, no Bot and idle are different states', () => {
   const dash = { configured: true }
@@ -687,4 +696,22 @@ test('status matching ignores 401/403 inside IDs, reused sub-threads clear stale
   assert.equal(delRes.ok, false)
   const readAfter = await act('readMemory', { memoryStoreId: store, memoryId: seeded.entry.id })
   assert.equal(readAfter.entry?.content, 'v2')
+})
+
+test('patConsoleUrl follows region and extractPatToken normalizes raw, quoted, Bearer and shell export lines', () => {
+  assert.equal(patConsoleUrl(), 'https://qoder.com/account/integrations')
+  assert.equal(patConsoleUrl('https://api.qoder.com/api/v1/cloud'), 'https://qoder.com/account/integrations')
+  assert.equal(patConsoleUrl('https://api.qoder.com.cn/api/v1/cloud'), 'https://qoder.com.cn/account/integrations')
+
+  assert.equal(extractPatToken('  pt-abc123456789_xyz  '), 'pt-abc123456789_xyz')
+  assert.equal(extractPatToken('pt-abc123456789-'), 'pt-abc123456789-')
+  assert.equal(extractPatToken('"pt-abc123456789-"'), 'pt-abc123456789-')
+  assert.equal(extractPatToken('dGVzdA=='), 'dGVzdA==')
+  assert.equal(extractPatToken('export QODER_PERSONAL_ACCESS_TOKEN="pt-abc123456789_xyz"'), 'pt-abc123456789_xyz')
+  assert.equal(extractPatToken('QODER_PAT=pt-abc123456789_xyz'), 'pt-abc123456789_xyz')
+  assert.equal(extractPatToken('Bearer pt-abc123456789_xyz'), 'pt-abc123456789_xyz')
+
+  assert.equal(isPatToken('pt-abc123456789-'), true)
+  assert.equal(isPatToken('my-unrelated-clipboard-secret'), false)
+  assert.equal(isPatToken('dGVzdA=='), false)
 })

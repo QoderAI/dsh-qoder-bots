@@ -7,7 +7,7 @@ import { navigation } from './navigation.jsx'
 import { makeHooks } from './hooks.js'
 import { outputComponents } from './output.jsx'
 import { confirmAction } from './confirm.js'
-import { connectionLabel, connectionTone, taskStatus } from './status.js'
+import { connectionLabel, connectionTone, patConsoleUrl, taskStatus } from './status.js'
 import { createPanelRegistry, taskItems, mergeApprovals, latestBot } from './workbench.js'
 import { chatPanel } from './chat.jsx'
 import { taskPanel } from './tasks.jsx'
@@ -410,13 +410,23 @@ window.__ModuleLoader__.load({
                       title="连接 Qoder Cloud"
                       action={
                         <div className="qb-row">
+                          <a
+                            className="qb-link-btn qb-primary"
+                            data-testid="qoder-goto-pat-page-btn"
+                            href={patConsoleUrl(dash?.baseURL)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => show('auth')}
+                          >
+                            <Icon name="ExternalLink" size={15} />
+                            前往 Qoder 生成令牌
+                          </a>
                           <Action
-                            className="qb-primary"
                             icon="KeyRound"
                             data-testid="qoder-open-auth-modal-btn"
                             onClick={() => show('auth')}
                           >
-                            配置访问凭证
+                            填写已有令牌
                           </Action>
                           <Action icon="RefreshCw" onClick={retry}>
                             重新检查
@@ -424,7 +434,7 @@ window.__ModuleLoader__.load({
                         </div>
                       }
                     >
-                      可直接在此配置 Personal Access Token（免重启生效），或在 ~/.dsh/.env 中设置 QODER_PAT。
+                      点击「前往 Qoder 生成令牌」创建并复制 Personal Access Token，切回窗口一键粘贴即可连接（也自动识别本机 QODER_PAT / QODER_PERSONAL_ACCESS_TOKEN）。
                     </Blank>
                   ) : canDisplay ? (
                     <Page key={activePanel.global ? section : botId} {...context} />
