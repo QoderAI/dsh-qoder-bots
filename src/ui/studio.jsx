@@ -494,6 +494,7 @@ window.__ModuleLoader__.load({
                 if (next !== undefined) {
                   setChoice(next?.id || '')
                   go('workspace')
+                  if (reset) await Promise.all([poll(), reloadTasks()])
                 } else await poll()
               }}
             />

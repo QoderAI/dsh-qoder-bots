@@ -11,7 +11,7 @@ export function taskStatus(view) {
   return remote || local
 }
 
-const AUTH_ERROR_RE = /401|403|unauthorized|authentication_error|token_invalid|token is not active|invalid pt-token|bad token/i
+const AUTH_ERROR_RE = /\b(?:401|403)\b|unauthorized|authentication_error|token_invalid|token is not active|invalid pt-token|bad token/i
 
 export function isAuthError(error) {
   return typeof error === 'string' && AUTH_ERROR_RE.test(error)

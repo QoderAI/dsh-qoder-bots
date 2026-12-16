@@ -417,8 +417,28 @@ async function tryProvisionMemoryStore(
 export class BotManager {
   private memo: BotSelection = {}
   private queue: Promise<unknown> = Promise.resolve()
+  private readonly memoryLocks = new Map<string, Promise<unknown>>()
 
   constructor(private readonly options: BotManagerOptions) {}
+
+  /** Serialize memory reads-modify-writes, deletes, and Dream store swaps per Bot. */
+  async withMemoryLock<T>(botKey: string, task: () => Promise<T>): Promise<T> {
+    const key = botKey.trim() || '__default__'
+    const prev = this.memoryLocks.get(key) ?? Promise.resolve()
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const chained = prev.then(() => gate, () => gate)
+    this.memoryLocks.set(key, chained)
+    await prev.catch(() => {})
+    try {
+      return await task()
+    } finally {
+      release()
+      if (this.memoryLocks.get(key) === chained) {
+        this.memoryLocks.delete(key)
+      }
+    }
+  }
 
   forget(): void {
     this.memo = {}
@@ -728,10 +748,15 @@ export class BotManager {
     const agent = await client.getAgent(botId, signal)
     const current = toBotProfile(agent)
     if (current.primarySessionId !== undefined) {
-      const session = await client.getSession(current.primarySessionId, signal)
-      if (session.status === 'needs_approval') throw new Error('主任务正在等待审批，暂时无法重置')
-      if (session.status === 'running' || session.status === 'rescheduling') throw new Error('主任务仍在执行，暂时无法重置')
-      if (!session.archived_at) await client.archiveSession(current.primarySessionId, signal)
+      const session = await client.getSession(current.primarySessionId, signal).catch((error: unknown) => {
+        if ((error as { status?: number })?.status === 404) return null
+        throw error
+      })
+      if (session !== null) {
+        if (session.status === 'needs_approval') throw new Error('主任务正在等待审批，暂时无法重置')
+        if (session.status === 'running' || session.status === 'rescheduling') throw new Error('主任务仍在执行，暂时无法重置')
+        if (!session.archived_at) await client.archiveSession(current.primarySessionId, signal)
+      }
       await this.updateBotConfig(client, botId, { primarySessionId: null }, signal)
     }
     return this.ensurePrimaryComputerSession(client, botId, signal)
@@ -849,25 +874,28 @@ export class BotManager {
     if (cleanPath.length === 0 || cleanPath.includes('..')) {
       throw new Error(`qoder-bots: memory path "${params.path}" must be a relative path without ".."`)
     }
-    const inspected = await this.inspectBotMemories(client, params.botIdOrName, signal)
-    let bot = inspected.bot
-    if (bot.memoryStoreId === undefined) {
-      bot = await this.ensureBotMemoryStore(client, bot.id, signal)
-    }
-    const storeId = bot.memoryStoreId!
-    if (params.expectedStore && params.expectedStore !== storeId) throw new Error('记忆库已切换，请重新加载后再保存')
-    const existing = inspected.entries.find(e => e.path.replace(/^\/+/, '') === cleanPath)
-    if (params.expectedHash && params.expectedHash !== existing?.content_sha256) throw new Error('此文件已有更新，请核对历史版本后再保存')
-    if (params.createOnly && existing) throw new Error('文件已存在，请更换路径')
-    if (params.expectedVersion !== undefined && existing?.version !== params.expectedVersion) {
-      throw new Error('文件已在其他位置修改，请重新读取并核对草稿')
-    }
-    if (existing !== undefined) {
-      const updated = await client.updateMemory(storeId, existing.id, { content: params.content, ...(params.expectedHash ? {contentSha256:params.expectedHash} : {}) }, signal)
-      return { bot, entry: updated, created: false }
-    }
-    const created = await client.createMemory(storeId, { path: cleanPath, content: params.content }, signal)
-    return { bot, entry: created, created: true }
+    const target = await this.inspectBotMemories(client, params.botIdOrName, signal)
+    return this.withMemoryLock(target.bot.id, async () => {
+      const inspected = await this.inspectBotMemories(client, target.bot.id, signal)
+      let bot = inspected.bot
+      if (bot.memoryStoreId === undefined) {
+        bot = await this.ensureBotMemoryStore(client, bot.id, signal)
+      }
+      const storeId = bot.memoryStoreId!
+      if (params.expectedStore && params.expectedStore !== storeId) throw new Error('记忆库已切换，请重新加载后再保存')
+      const existing = inspected.entries.find(e => e.path.replace(/^\/+/, '') === cleanPath)
+      if (params.expectedHash && params.expectedHash !== existing?.content_sha256) throw new Error('此文件已有更新，请核对历史版本后再保存')
+      if (params.createOnly && existing) throw new Error('文件已存在，请更换路径')
+      if (params.expectedVersion !== undefined && existing?.version !== params.expectedVersion) {
+        throw new Error('文件已在其他位置修改，请重新读取并核对草稿')
+      }
+      if (existing !== undefined) {
+        const updated = await client.updateMemory(storeId, existing.id, { content: params.content, ...(params.expectedHash ? {contentSha256:params.expectedHash} : {}) }, signal)
+        return { bot, entry: updated, created: false }
+      }
+      const created = await client.createMemory(storeId, { path: cleanPath, content: params.content }, signal)
+      return { bot, entry: created, created: true }
+    })
   }
 
   /** Delete a memory entry by path or `mem_...` ID from a Bot's persistent Memory Store. */
@@ -876,23 +904,26 @@ export class BotManager {
     params: { botIdOrName?: string | undefined; pathOrId: string; expectedStore?: string; expectedHash?: string; expectedVersion?: number },
     signal?: AbortSignal,
   ): Promise<{ bot: BotProfile; deletedPath: string; deletedId: string }> {
-    const inspected = await this.inspectBotMemories(client, params.botIdOrName, signal)
-    if (inspected.bot.memoryStoreId === undefined) {
-      throw new Error(`qoder-bots: bot "${inspected.bot.name}" has no attached Memory Store`)
-    }
-    if (params.expectedStore && params.expectedStore !== inspected.bot.memoryStoreId) throw new Error('记忆库已切换，请刷新后重试')
-    const needle = params.pathOrId.trim().replace(/^\/+/, '')
-    const hit = inspected.entries.find(e => e.id === params.pathOrId.trim())
-      ?? (params.expectedStore ? undefined : inspected.entries.find(e => e.path === needle))
-    if (hit === undefined) {
-      throw new Error(`qoder-bots: no memory entry "${params.pathOrId}" found in ${inspected.bot.memoryStoreId}`)
-    }
-    if ((params.expectedVersion !== undefined && params.expectedVersion !== hit.version) ||
-        (params.expectedHash && params.expectedHash !== hit.content_sha256)) {
-      throw new Error('记忆已更新，请刷新后核对再删除')
-    }
-    await client.deleteMemory(inspected.bot.memoryStoreId, hit.id, signal)
-    return { bot: inspected.bot, deletedPath: hit.path, deletedId: hit.id }
+    const target = await this.inspectBotMemories(client, params.botIdOrName, signal)
+    return this.withMemoryLock(target.bot.id, async () => {
+      const inspected = await this.inspectBotMemories(client, target.bot.id, signal)
+      if (inspected.bot.memoryStoreId === undefined) {
+        throw new Error(`qoder-bots: bot "${inspected.bot.name}" has no attached Memory Store`)
+      }
+      if (params.expectedStore && params.expectedStore !== inspected.bot.memoryStoreId) throw new Error('记忆库已切换，请刷新后重试')
+      const needle = params.pathOrId.trim().replace(/^\/+/, '')
+      const hit = inspected.entries.find(e => e.id === params.pathOrId.trim())
+        ?? (params.expectedStore ? undefined : inspected.entries.find(e => e.path === needle))
+      if (hit === undefined) {
+        throw new Error(`qoder-bots: no memory entry "${params.pathOrId}" found in ${inspected.bot.memoryStoreId}`)
+      }
+      if ((params.expectedVersion !== undefined && params.expectedVersion !== hit.version) ||
+          (params.expectedHash && params.expectedHash !== hit.content_sha256)) {
+        throw new Error('记忆已更新，请刷新后核对再删除')
+      }
+      await client.deleteMemory(inspected.bot.memoryStoreId, hit.id, signal)
+      return { bot: inspected.bot, deletedPath: hit.path, deletedId: hit.id }
+    })
   }
 
   /**

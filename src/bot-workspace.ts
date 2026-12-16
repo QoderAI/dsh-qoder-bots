@@ -413,6 +413,7 @@ export function enrichThreadsFromEvents(
     stopReason?: string | undefined
     tasks: string[]
     results: string[]
+    latestResult: string | null
   }
 
   const byId = new Map<string, ThreadAcc>()
@@ -425,13 +426,14 @@ export function enrichThreadsFromEvents(
       createdAt: t.created_at,
       tasks: [],
       results: [],
+      latestResult: null,
     })
   }
 
   const ensure = (id: string, sessionId = ''): ThreadAcc => {
     let hit = byId.get(id)
     if (!hit) {
-      hit = { id, sessionId, tasks: [], results: [] }
+      hit = { id, sessionId, tasks: [], results: [], latestResult: null }
       byId.set(id, hit)
     }
     return hit
@@ -470,6 +472,8 @@ export function enrichThreadsFromEvents(
           const acc = ensure(tid)
           if (typeof ev.to_agent_name === 'string' && !acc.agentName) acc.agentName = ev.to_agent_name
           acc.tasks.push(text)
+          acc.latestResult = null
+          if (acc.status !== 'terminated') acc.status = 'running'
         }
         break
       }
@@ -482,6 +486,7 @@ export function enrichThreadsFromEvents(
           const acc = ensure(tid)
           if (typeof ev.from_agent_name === 'string' && !acc.agentName) acc.agentName = ev.from_agent_name
           acc.results.push(text)
+          acc.latestResult = text
         }
         break
       }
@@ -490,7 +495,7 @@ export function enrichThreadsFromEvents(
         if (tid) {
           const acc = ensure(tid)
           if (typeof ev.agent_name === 'string' && !acc.agentName) acc.agentName = ev.agent_name
-          acc.status = acc.status ?? 'idle'
+          acc.status = 'idle'
           acc.stopReason = ev.stop_reason?.type ?? 'end_turn'
         }
         break
@@ -523,7 +528,7 @@ export function enrichThreadsFromEvents(
       ...createdAt !== undefined ? { created_at: createdAt } : {},
       task: acc.tasks.at(-1) ?? null,
       tasks: acc.tasks,
-      result: acc.results.at(-1) ?? null,
+      result: acc.latestResult,
       results: acc.results,
       stopReason: acc.stopReason ?? null,
     })
@@ -722,12 +727,17 @@ export class BotWorkspaceRunner {
     // Reuse a complete projection when a poll returns no changes. Never cache live overlays.
     let snapshot = current ?? prior
     if (!snapshot || data.length) {
-      const events = [...new Map([...(snapshot?.events ?? []), ...data].map(e => [e.id, e])).values()]
+      let events = [...new Map([...(snapshot?.events ?? []), ...data].map(e => [e.id, e])).values()]
+      if (events.length > 5000) {
+        const start = events.length - 5000
+        const turnIdx = events.findIndex((e, idx) => idx >= start && e.type === 'user.message')
+        events = events.slice(turnIdx >= 0 ? turnIdx : start)
+      }
       snapshot = { events, messages: projectSessionEventsToMessages(events, remoteSessionId, this.deps.tracker) }
     }
     if (!signal?.aborted) {
       this.history.delete(remoteSessionId)
-      if (snapshot.events.length <= 5000) this.history.set(remoteSessionId, snapshot)
+      this.history.set(remoteSessionId, snapshot)
       if (this.history.size > 12) this.history.delete(this.history.keys().next().value!)
     }
     const active = this.activeRuns.get(remoteSessionId)

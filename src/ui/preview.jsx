@@ -92,12 +92,31 @@ export function makePreview(React, fileUrl, RichText) {
           if (!controller.signal.aborted) fail('large')
           return
         }
-        const data = await res.blob()
-        if (data.size > maxBytes) {
-          if (!controller.signal.aborted) fail('large')
-          return
+        let content
+        if (res.body?.getReader) {
+          const reader = res.body.getReader()
+          const chunks = []
+          let bytes = 0
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            bytes += value.byteLength
+            if (bytes > maxBytes) {
+              await reader.cancel()
+              if (!controller.signal.aborted) fail('large')
+              return
+            }
+            chunks.push(value)
+          }
+          content = await new Blob(chunks).text()
+        } else {
+          const data = await res.blob()
+          if (data.size > maxBytes) {
+            if (!controller.signal.aborted) fail('large')
+            return
+          }
+          content = await data.text()
         }
-        const content = await data.text()
         if (!controller.signal.aborted) setText(content)
       })().catch(() => {
         if (!controller.signal.aborted) fail(true)

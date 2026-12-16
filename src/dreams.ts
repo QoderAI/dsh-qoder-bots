@@ -33,11 +33,19 @@ import {
 } from './client.ts'
 
 async function snapshot(client: QoderCloudClient, store: string, signal: AbortSignal) {
-  const entries = new Map<string,string>()
-  for (const item of (await client.listMemories(store,signal)).data) {
-    const text = item.content ?? (await client.getMemory(store,item.id,signal)).content
-    if (text === undefined) throw new Error('记忆内容不可用，已停止整理')
-    entries.set(item.path,text)
+  const items = (await client.listMemories(store, signal)).data
+  const entries = new Map<string, string>()
+  const concurrency = 5
+  for (let i = 0; i < items.length; i += concurrency) {
+    const batch = items.slice(i, i + concurrency)
+    const resolved = await Promise.all(
+      batch.map(async (item) => {
+        const text = item.content ?? (await client.getMemory(store, item.id, signal)).content
+        if (text === undefined) throw new Error('记忆内容不可用，已停止整理')
+        return [item.path, text] as const
+      }),
+    )
+    for (const [path, text] of resolved) entries.set(path, text)
   }
   return entries
 }
@@ -178,88 +186,103 @@ export class DreamManager {
     signal: AbortSignal,
     selection?: {paths: string[]; revision: string},
   ): Promise<DreamConsolidationOutcome> {
-    const bot = await this.targetBot(client, botIdOrName, signal)
-    const agent = await client.getAgent(bot.id, signal)
-    const targetDreamId = dreamId?.trim() || agent.metadata?.[BOT_META_LAST_DREAM_ID]
-    if (!targetDreamId) {
-      throw new Error(`qoder-bots: no Dream ID provided and bot "${bot.name}" has no recorded recent Dream`)
-    }
-
-    const dream = await client.getDream(targetDreamId, signal)
-    if (dream.status !== 'completed') {
-      return {
-        bot: toBotProfile(agent),
-        dream,
-        switched: false,
-        filesTouched: [],
-        updatedRoutineIds: [],
+    const targetBot = await this.targetBot(client, botIdOrName, signal)
+    return this.bots.withMemoryLock(targetBot.id, async () => {
+      const bot = await this.targetBot(client, targetBot.id, signal)
+      const agent = await client.getAgent(bot.id, signal)
+      const targetDreamId = dreamId?.trim() || agent.metadata?.[BOT_META_LAST_DREAM_ID]
+      if (!targetDreamId) {
+        throw new Error(`qoder-bots: no Dream ID provided and bot "${bot.name}" has no recorded recent Dream`)
       }
-    }
 
-    const output = dream.outputs.find(o => o.type === 'memory_store' && typeof o.memory_store_id === 'string')
-      ?? dream.outputs[0]
-    if (output === undefined || !output.memory_store_id) {
-      throw new Error(`qoder-bots: Dream ${dream.id} completed without a memory_store output`)
-    }
-
-    const currentStoreId = agent.metadata?.[BOT_META_MEMORY_STORE_ID]
-    let newStoreId = output.memory_store_id
-    let filesTouched = output.files_touched ?? []
-    if (selection) {
-      if (!currentStoreId || bot.lastDreamId !== dream.id) throw new Error('请重新预览最新整理结果')
-      const {source,target,changes,revision} = await compareDream(client,currentStoreId,dream,signal)
-      const paths = new Set(selection.paths)
-      if (revision!==selection.revision || !paths.size || changes.filter(c=>paths.has(c.path)).length!==paths.size) {
-        throw new Error('内容已变化或未选择文件，请重新预览')
-      }
-      filesTouched = [...paths]
-      if (paths.size < changes.length) {
-        // Preserve both original snapshots. Switch only after every selected entry is copied.
-        for (const path of paths) {
-          if (target.has(path)) source.set(path,target.get(path)!)
-          else source.delete(path)
+      const dream = await client.getDream(targetDreamId, signal)
+      if (dream.status !== 'completed') {
+        return {
+          bot: toBotProfile(agent),
+          dream,
+          switched: false,
+          filesTouched: [],
+          updatedRoutineIds: [],
         }
-        const merged = await client.createMemoryStore({name:bot.name.slice(0,42)+'-reviewed',metadata:{dream: dream.id}},signal)
-        for (const [path,content] of source) await client.createMemory(merged.id,{path,content},signal)
-        newStoreId = merged.id
       }
-    }
 
-    if (currentStoreId === newStoreId) {
+      const output = dream.outputs.find(o => o.type === 'memory_store' && typeof o.memory_store_id === 'string')
+        ?? dream.outputs[0]
+      if (output === undefined || !output.memory_store_id) {
+        throw new Error(`qoder-bots: Dream ${dream.id} completed without a memory_store output`)
+      }
+
+      const currentStoreId = agent.metadata?.[BOT_META_MEMORY_STORE_ID]
+      let newStoreId = output.memory_store_id
+      let filesTouched = output.files_touched ?? []
+      if (selection) {
+        if (!currentStoreId || bot.lastDreamId !== dream.id) throw new Error('请重新预览最新整理结果')
+        const {source,target,changes,revision} = await compareDream(client,currentStoreId,dream,signal)
+        const paths = new Set(selection.paths)
+        if (revision!==selection.revision || !paths.size || changes.filter(c=>paths.has(c.path)).length!==paths.size) {
+          throw new Error('内容已变化或未选择文件，请重新预览')
+        }
+        filesTouched = [...paths]
+        if (paths.size < changes.length) {
+          // Preserve both original snapshots. Switch only after every selected entry is copied.
+          const mergedEntries = new Map(source)
+          for (const path of paths) {
+            if (target.has(path)) mergedEntries.set(path, target.get(path)!)
+            else mergedEntries.delete(path)
+          }
+          const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+          const merged = await client.createMemoryStore({
+            name: `${bot.name.slice(0, 36)}-reviewed-${suffix}`,
+            metadata: { dream: dream.id },
+          }, signal)
+          for (const [path, content] of mergedEntries) {
+            await client.createMemory(merged.id, { path, content }, signal)
+          }
+          // Revalidate source store before switching in case an external tab/session wrote during copy
+          const recheck = await compareDream(client, currentStoreId, dream, signal)
+          if (recheck.revision !== selection.revision) {
+            throw new Error('整理应用期间记忆库已有新的修改，请重新预览后再应用')
+          }
+          newStoreId = merged.id
+        }
+      }
+
+      if (currentStoreId === newStoreId) {
+        return {
+          bot: toBotProfile(agent),
+          dream,
+          switched: false,
+          previousStoreId: agent.metadata?.[BOT_META_PREV_MEMORY_STORE_ID],
+          newStoreId,
+          filesTouched,
+          updatedRoutineIds: [],
+        }
+      }
+
+      const updatedAgent = await client.updateAgent(agent.id, {
+        ...agent.version !== undefined ? { version: agent.version } : {},
+        metadata: {
+          ...agent.metadata,
+          ...currentStoreId !== undefined ? { [BOT_META_PREV_MEMORY_STORE_ID]: currentStoreId } : {},
+          [BOT_META_MEMORY_STORE_ID]: newStoreId,
+          [BOT_META_LAST_DREAM_ID]: dream.id,
+        },
+      }, signal)
+
+      const updatedRoutineIds = currentStoreId !== undefined
+        ? await this.repointBotRoutines(client, agent.id, currentStoreId, newStoreId, signal)
+        : []
+
       return {
-        bot: toBotProfile(agent),
+        bot: toBotProfile(updatedAgent),
         dream,
-        switched: false,
-        previousStoreId: agent.metadata?.[BOT_META_PREV_MEMORY_STORE_ID],
+        switched: true,
+        previousStoreId: currentStoreId,
         newStoreId,
         filesTouched,
-        updatedRoutineIds: [],
+        updatedRoutineIds,
       }
-    }
-
-    const updatedAgent = await client.updateAgent(agent.id, {
-      ...agent.version !== undefined ? { version: agent.version } : {},
-      metadata: {
-        ...agent.metadata,
-        ...currentStoreId !== undefined ? { [BOT_META_PREV_MEMORY_STORE_ID]: currentStoreId } : {},
-        [BOT_META_MEMORY_STORE_ID]: newStoreId,
-        [BOT_META_LAST_DREAM_ID]: dream.id,
-      },
-    }, signal)
-
-    const updatedRoutineIds = currentStoreId !== undefined
-      ? await this.repointBotRoutines(client, agent.id, currentStoreId, newStoreId, signal)
-      : []
-
-    return {
-      bot: toBotProfile(updatedAgent),
-      dream,
-      switched: true,
-      previousStoreId: currentStoreId,
-      newStoreId,
-      filesTouched,
-      updatedRoutineIds,
-    }
+    })
   }
 
   /**

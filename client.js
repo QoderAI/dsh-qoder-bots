@@ -940,7 +940,7 @@
     if (local === "running") return local;
     return remote || local;
   }
-  var AUTH_ERROR_RE = /401|403|unauthorized|authentication_error|token_invalid|token is not active|invalid pt-token|bad token/i;
+  var AUTH_ERROR_RE = /\b(?:401|403)\b|unauthorized|authentication_error|token_invalid|token is not active|invalid pt-token|bad token/i;
   function isAuthError(error2) {
     return typeof error2 === "string" && AUTH_ERROR_RE.test(error2);
   }
@@ -9731,12 +9731,31 @@
             if (!controller.signal.aborted) fail("large");
             return;
           }
-          const data = await res.blob();
-          if (data.size > maxBytes) {
-            if (!controller.signal.aborted) fail("large");
-            return;
+          let content;
+          if (res.body?.getReader) {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let bytes = 0;
+            for (; ; ) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              bytes += value.byteLength;
+              if (bytes > maxBytes) {
+                await reader.cancel();
+                if (!controller.signal.aborted) fail("large");
+                return;
+              }
+              chunks.push(value);
+            }
+            content = await new Blob(chunks).text();
+          } else {
+            const data = await res.blob();
+            if (data.size > maxBytes) {
+              if (!controller.signal.aborted) fail("large");
+              return;
+            }
+            content = await data.text();
           }
-          const content = await data.text();
           if (!controller.signal.aborted) setText(content);
         })().catch(() => {
           if (!controller.signal.aborted) fail(true);
@@ -10361,6 +10380,7 @@
                 if (next !== void 0) {
                   setChoice(next?.id || "");
                   go("workspace");
+                  if (reset) await Promise.all([poll(), reloadTasks()]);
                 } else await poll();
               }
             }

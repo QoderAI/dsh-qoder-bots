@@ -403,7 +403,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         case 'archiveBot': {
           const botId = String(body.botId ?? '').trim()
           if (!botId) throw new Error('请选择 Bot')
-          const { data } = await c.listSessions({agentId:botId,limit:100}, signal)
+          const { data } = await c.listSessions({ agentId: botId, limit: Number.MAX_SAFE_INTEGER }, signal)
           if (data.some(s => !s.archived_at && (
             ['running', 'rescheduling', 'needs_approval'].includes(s.status) ||
             workspace.isRunning(s.id) || deps.tracker.getComputer(s.id)?.status === 'needs_approval'

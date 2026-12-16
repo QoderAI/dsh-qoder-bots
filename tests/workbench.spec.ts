@@ -4,6 +4,7 @@ import { startMockQoder } from './mock-server.ts'
 import {
   BotManager,
   QoderCloudClient,
+  QoderCloudError,
   DreamManager,
   RoutineManager,
   LiveSessionTracker,
@@ -617,4 +618,73 @@ test('enrichThreadsFromEvents and /computer correlate sub-thread delegated tasks
 
   const dashAfter = (await (await api.handleDashboard(new Request('http://localhost/api/qoder-bots/dashboard'))).json()) as any
   assert.equal(dashAfter.configured, true)
+})
+
+test('status matching ignores 401/403 inside IDs, reused sub-threads clear stale results, 404 reset recovers, and concurrent memory writes/deletes serialize', async (t) => {
+  const dash = { configured: true }
+  const idleView = { configured: true, remoteSession: { status: 'idle' } }
+  assert.equal(
+    connectionLabel(dash, { id: 'a' }, idleView, 'Session sess_00yj401zwn400ser403x not found (404)'),
+    '同步失败',
+  )
+  assert.equal(connectionLabel(dash, { id: 'a' }, idleView, 'HTTP 403 Forbidden'), '凭证失效')
+
+  // Event-only thread transitions running -> idle, and a second assignment clears the previous result until answered
+  const step1 = enrichThreadsFromEvents([], [
+    { id: 'e1', type: 'session.thread_created', session_thread_id: 'sthr_ev', agent_name: 'dsh-member' },
+    { id: 'e2', type: 'agent.thread_message_sent', to_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '任务一' }] },
+    { id: 'e3', type: 'agent.thread_message_received', from_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '结果一' }] },
+    { id: 'e4', type: 'session.thread_status_idle', session_thread_id: 'sthr_ev', stop_reason: { type: 'end_turn' } },
+  ])
+  assert.equal(step1[0]?.status, 'idle')
+  assert.equal(step1[0]?.result, '结果一')
+
+  const step2 = enrichThreadsFromEvents([], [
+    { id: 'e1', type: 'session.thread_created', session_thread_id: 'sthr_ev', agent_name: 'dsh-member' },
+    { id: 'e2', type: 'agent.thread_message_sent', to_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '任务一' }] },
+    { id: 'e3', type: 'agent.thread_message_received', from_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '结果一' }] },
+    { id: 'e4', type: 'session.thread_status_idle', session_thread_id: 'sthr_ev', stop_reason: { type: 'end_turn' } },
+    { id: 'e5', type: 'agent.thread_message_sent', to_session_thread_id: 'sthr_ev', content: [{ type: 'text', text: '任务二' }] },
+  ])
+  assert.equal(step2[0]?.status, 'running')
+  assert.equal(step2[0]?.task, '任务二')
+  assert.equal(step2[0]?.result, null)
+  assert.deepEqual(step2[0]?.results, ['结果一'])
+
+  // Resetting a primary session that was already deleted on Qoder Cloud (404) clears the dangling binding and provisions a fresh primary session
+  const { act, botId, client, store } = await fixture(t)
+  const opened = await act('openBotComputer', { botId })
+  const origGetSession = client.getSession.bind(client)
+  client.getSession = async (id, sig) => {
+    if (id === opened.remoteSessionId) throw new QoderCloudError(404, 'not_found', 'session not found')
+    return origGetSession(id, sig)
+  }
+  const recovered = await act('openBotComputer', { botId, reset: true })
+  assert.equal(recovered.ok, true)
+  assert.notEqual(recovered.remoteSessionId, opened.remoteSessionId)
+  client.getSession = origGetSession
+
+  // Concurrent writeMemory + stale-hash deleteMemory serialize per Bot so the newer write is never deleted
+  const seeded = await act('writeMemory', { botId, path: 'race.md', content: 'v1' })
+  const [writeRes, delRes] = await Promise.all([
+    act('writeMemory', {
+      botId,
+      path: 'race.md',
+      content: 'v2',
+      expectedStore: store,
+      expectedVersion: seeded.entry.version,
+      expectedHash: seeded.entry.content_sha256,
+    }),
+    act('deleteMemory', {
+      botId,
+      pathOrId: seeded.entry.id,
+      expectedStore: store,
+      expectedVersion: seeded.entry.version,
+      expectedHash: seeded.entry.content_sha256,
+    }),
+  ])
+  assert.equal(writeRes.ok, true)
+  assert.equal(delRes.ok, false)
+  const readAfter = await act('readMemory', { memoryStoreId: store, memoryId: seeded.entry.id })
+  assert.equal(readAfter.entry?.content, 'v2')
 })

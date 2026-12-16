@@ -307,12 +307,17 @@ export function apply(ctx: Context, config: Config): void {
   const loaderEntryId = (ctx.fiber as { entry?: { options?: { id?: string } } }).entry?.options?.id
   const entryId = loaderEntryId ?? DEFAULT_ENTRY_ID
 
+  let runtimeClearedEnv = false
+  let runtimeClearedBot = false
+
   const configured = (): BotSelection => ({
-    environmentId: live(resolved.environmentId),
-    botId: live(resolved.botId),
+    environmentId: runtimeClearedEnv ? undefined : live(resolved.environmentId),
+    botId: runtimeClearedBot ? undefined : live(resolved.botId),
   })
 
   const persist = async (selection: BotSelection): Promise<boolean> => {
+    if ('environmentId' in selection) runtimeClearedEnv = selection.environmentId === undefined
+    if ('botId' in selection) runtimeClearedBot = selection.botId === undefined
     const settings = ctx.get('settings')
     if (settings === undefined) return false
     const ops = Object.entries(selection).map(([key, value]) => value === undefined
@@ -345,6 +350,22 @@ export function apply(ctx: Context, config: Config): void {
     })
   }
 
+  const manager = new BotManager({
+    configured,
+    defaultBotName: resolved.defaultBotName,
+    defaultTemplateId: resolved.defaultTemplate,
+    defaultModel: resolved.model,
+    autoMemory: resolved.autoMemory,
+    entryId,
+    persist,
+  })
+
+  const isAuthFailureMessage = (msg: string): boolean =>
+    /\b(?:401|403)\b|unauthorized|invalid pt-token|token is not active|token_invalid|authentication_error|bad token/i.test(msg)
+
+  const isLoopbackHost = (hostname: string): boolean =>
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
+
   const configureAuth = async (
     params: { token: string; baseURL?: string | undefined; autoDetectRegion?: boolean | undefined },
     signal?: AbortSignal,
@@ -360,8 +381,8 @@ export function apply(ctx: Context, config: Config): void {
     } catch {
       throw new Error(`网关地址格式不正确：${requestedURL}`)
     }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new Error('网关地址必须使用 https:// 或 http://')
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname))) {
+      throw new Error('远程网关必须使用 https://（仅本地调试地址支持 http://）')
     }
 
     const INTL_URL = 'https://api.qoder.com/api/v1/cloud'
@@ -373,11 +394,13 @@ export function apply(ctx: Context, config: Config): void {
     }
 
     let verifiedURL: string | undefined
-    let lastError: unknown
-    const checkSignal = signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
-      : AbortSignal.timeout(12_000)
+    let verifiedProbe: QoderCloudClient | undefined
+    let verifiedEnvIds = new Set<string>()
+    const errorsByCandidate = new Map<string, unknown>()
     for (const url of candidates) {
+      const candidateSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(10_000)])
+        : AbortSignal.timeout(10_000)
       try {
         const probe = new QoderCloudClient({
           baseURL: url,
@@ -385,62 +408,88 @@ export function apply(ctx: Context, config: Config): void {
           headers: resolved.headers,
           maxRetries: 0,
         })
-        await probe.listEnvironments(checkSignal)
+        const envsRes = await probe.listEnvironments(candidateSignal)
         verifiedURL = url
+        verifiedProbe = probe
+        verifiedEnvIds = new Set(envsRes.data.filter(e => !e.archived_at).map(e => e.id))
         break
       } catch (err: unknown) {
-        lastError = err
+        errorsByCandidate.set(url, err)
         if (signal?.aborted) throw err
       }
     }
 
-    if (verifiedURL === undefined) {
-      const msg = lastError instanceof Error ? lastError.message : String(lastError)
-      if (/401|403|invalid pt-token|token is not active|authentication_error/i.test(msg)) {
+    if (verifiedURL === undefined || verifiedProbe === undefined) {
+      const primaryErr = errorsByCandidate.get(requestedURL)
+      const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr ?? '')
+      if (isAuthFailureMessage(primaryMsg)) {
         throw new Error('凭证校验失败：Token 无效或已失效，请确认 PAT 是否正确以及所属站点是否匹配')
       }
-      throw new Error(`连接 Qoder Cloud 失败：${msg}`)
+      throw new Error(`连接 Qoder Cloud 失败：${primaryMsg}`)
     }
 
     runtimeTokenOverride = cleanToken
     runtimeBaseURL = verifiedURL
 
-    let persisted = false
+    // Revalidate or clear stale environment/bot selection when switching accounts or regions
+    const currentSel = manager.currentSelection()
+    const staleReset: BotSelection = {}
+    if (currentSel.environmentId && !verifiedEnvIds.has(currentSel.environmentId)) {
+      staleReset.environmentId = undefined
+    }
+    if (currentSel.botId) {
+      const checkSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(8_000)])
+        : AbortSignal.timeout(8_000)
+      const agentsRes = await verifiedProbe.listAgents(checkSignal).catch(() => null)
+      if (agentsRes && !agentsRes.data.some(a => !a.archived_at && a.id === currentSel.botId)) {
+        staleReset.botId = undefined
+      }
+    }
+    if ('environmentId' in staleReset || 'botId' in staleReset) {
+      manager.remember(staleReset)
+      await persist(staleReset)
+    }
+
+    let credSaved = false
     const credentials = ctx.get('credentials') as {
       set?: (ref: ReturnType<typeof credentialRef>, value: string) => Promise<void>
     } | undefined
     if (typeof credentials?.set === 'function') {
       try {
         await credentials.set(credentialRef(resolved.tokenEnv), cleanToken)
-        persisted = true
+        credSaved = true
       } catch (error: unknown) {
         ctx.logger.warn('qoder-bots: could not persist PAT to credentials store: %o', error)
       }
     }
 
     const settings = ctx.get('settings')
-    if (settings !== undefined && verifiedURL !== resolved.baseURL) {
-      try {
-        if (settings.describe().some(form => form.ns === entryId)) {
-          await settings.mutate(entryId, [{ op: 'set', path: ['baseURL'], value: verifiedURL }])
+    const hasSettingsNs = settings !== undefined && settings.describe().some(form => form.ns === entryId)
+    let inlineTokenHandled = resolved.token === undefined
+    if (settings !== undefined && hasSettingsNs) {
+      const ops: Array<{ op: 'set'; path: string[]; value: unknown } | { op: 'unset'; path: string[] }> = []
+      if (verifiedURL !== resolved.baseURL) {
+        ops.push({ op: 'set', path: ['baseURL'], value: verifiedURL })
+      }
+      if (resolved.token !== undefined) {
+        ops.push(credSaved
+          ? { op: 'unset', path: ['token'] }
+          : { op: 'set', path: ['token'], value: cleanToken })
+      }
+      if (ops.length > 0) {
+        try {
+          await settings.mutate(entryId, ops)
+          inlineTokenHandled = true
+        } catch (error: unknown) {
+          ctx.logger.warn('qoder-bots: could not persist auth settings to profile: %o', error)
         }
-      } catch (error: unknown) {
-        ctx.logger.warn('qoder-bots: could not persist baseURL to profile settings: %o', error)
       }
     }
 
+    const persisted = (credSaved && inlineTokenHandled) || (!credSaved && resolved.token !== undefined && inlineTokenHandled)
     return { persisted, baseURL: verifiedURL }
   }
-
-  const manager = new BotManager({
-    configured,
-    defaultBotName: resolved.defaultBotName,
-    defaultTemplateId: resolved.defaultTemplate,
-    defaultModel: resolved.model,
-    autoMemory: resolved.autoMemory,
-    entryId,
-    persist,
-  })
 
   const routines = new RoutineManager({
     manager,
