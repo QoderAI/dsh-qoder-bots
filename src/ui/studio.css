@@ -70,7 +70,8 @@
 }
 .qb :where(button, select, input, textarea),
 .qb-confirm button,
-.qb .qb-attach {
+.qb .qb-attach,
+.qb .qb-link-btn {
   font: inherit;
   line-height: 1.45;
   color: inherit;
@@ -105,7 +106,8 @@
 .qb button,
 .qb-select,
 .qb-confirm button,
-.qb .qb-attach {
+.qb .qb-attach,
+.qb .qb-link-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -133,9 +135,35 @@
 }
 .qb button:not(:disabled):hover,
 .qb .qb-attach:hover,
+.qb .qb-link-btn:not(.qb-primary):hover,
 .qb-confirm button:hover {
   background: var(--soft);
   border-color: color-mix(in srgb, var(--ink) 22%, var(--surface));
+}
+.qb a.qb-link-btn:hover {
+  text-decoration: none;
+}
+.qb .qb-token-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.qb .qb-token-row > input {
+  flex: 1;
+  min-width: 0;
+}
+.qb .qb-auth-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.qb .qb-auth-steps > small {
+  line-height: 1.55;
 }
 .qb :is(button, input, select, textarea, summary, a, div, section):focus-visible,
 .qb .qb-attach:focus-within,

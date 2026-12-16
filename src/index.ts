@@ -107,10 +107,12 @@ export {
   createBotApiHandlers,
   detectRepository,
   enrichThreadsFromEvents,
+  extractPatToken,
   findBotTemplate,
   httpsRemote,
   parseAdoptSessionDirective,
   parseLeadingBotDirective,
+  patConsoleUrl,
   prepareMultimodalContent,
   projectSessionEventsToMessages,
   splitBotHistory,
@@ -203,6 +205,37 @@ export const Config: z<Config> = z.object({
 type ResolvedConfig = Required<Omit<Config, 'token' | 'botId' | 'environmentId' | 'gitUsername'>>
   & Pick<Config, 'token' | 'botId' | 'environmentId' | 'gitUsername'>
 
+const DEFAULT_TOKEN_ENV = 'QODER_PAT'
+const FALLBACK_TOKEN_ENVS = ['QODER_PERSONAL_ACCESS_TOKEN', 'QODER_ACCESS_TOKEN'] as const
+
+/** Return the official Qoder Console PAT creation URL matching the gateway region (`qoder.com` vs `qoder.com.cn`). */
+function patConsoleUrl(baseURL?: string): string {
+  if (typeof baseURL === 'string') {
+    try {
+      const { hostname } = new URL(baseURL)
+      if (hostname === 'qoder.com.cn' || hostname.endsWith('.qoder.com.cn')) {
+        return 'https://qoder.com.cn/account/integrations'
+      }
+    } catch {
+      if (baseURL.includes('qoder.com.cn')) return 'https://qoder.com.cn/account/integrations'
+    }
+  }
+  return 'https://qoder.com/account/integrations'
+}
+
+/** Normalize a pasted PAT from raw `pt-...`, quoted values, `Bearer pt-...`, or `export QODER_PAT="pt-..."` lines. */
+function extractPatToken(raw: string): string {
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return ''
+  const ptMatch = trimmed.match(/\b(pt-[A-Za-z0-9_-]{8,})\b/)
+  if (ptMatch?.[1]) return ptMatch[1]
+  const assignMatch = trimmed.match(/^(?:export\s+)?[A-Z0-9_]+\s*=\s*(['"]?)([^\s'"]+)\1$/i)
+  if (assignMatch?.[2]) return assignMatch[2].trim()
+  const bearerMatch = trimmed.match(/^Bearer\s+([^\s'"]+)$/i)
+  if (bearerMatch?.[1]) return bearerMatch[1].trim()
+  return trimmed.replace(/^['"]+|['"]+$/g, '').trim()
+}
+
 async function resolveSecret(ctx: Context, key: string): Promise<string | undefined> {
   const ref = credentialRef(key)
   const credentials = ctx.get('credentials')
@@ -212,6 +245,18 @@ async function resolveSecret(ctx: Context, key: string): Promise<string | undefi
   }
   const ambient = launchEnvironmentOf(ctx).get(ref)?.value
   return ambient !== undefined && ambient.length > 0 ? ambient : undefined
+}
+
+async function resolveQoderToken(ctx: Context, tokenEnv: string): Promise<string | undefined> {
+  const primary = await resolveSecret(ctx, tokenEnv)
+  if (primary !== undefined) return primary
+  if (tokenEnv === DEFAULT_TOKEN_ENV) {
+    for (const alias of FALLBACK_TOKEN_ENVS) {
+      const hit = await resolveSecret(ctx, alias)
+      if (hit !== undefined) return hit
+    }
+  }
+  return undefined
 }
 
 function live(value: Volatile<string | undefined> | string | undefined): string | undefined {
@@ -334,13 +379,29 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
 
+  const isLoopbackHost = (hostname: string): boolean =>
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
+
   let runtimeTokenOverride: string | undefined
   let runtimeBaseURL = resolved.baseURL
+  if (resolved.baseURL === DEFAULT_BASE_URL) {
+    const ambientBase = launchEnvironmentOf(ctx).get(credentialRef('QODER_BASE_URL'))?.value?.trim()
+    if (ambientBase) {
+      try {
+        const u = new URL(ambientBase)
+        if (u.protocol === 'https:' || (u.protocol === 'http:' && isLoopbackHost(u.hostname))) {
+          runtimeBaseURL = ambientBase.replace(/\/+$/, '')
+        }
+      } catch {
+        // Ignore malformed ambient QODER_BASE_URL
+      }
+    }
+  }
 
   const client = async (): Promise<QoderCloudClient | string> => {
-    const token = runtimeTokenOverride ?? resolved.token ?? await resolveSecret(ctx, resolved.tokenEnv)
+    const token = runtimeTokenOverride ?? resolved.token ?? await resolveQoderToken(ctx, resolved.tokenEnv)
     if (token === undefined) {
-      return `no Qoder PAT — set ${resolved.tokenEnv} (environment, ~/.dsh/.env, or dsh credentials)`
+      return `no Qoder PAT — create one at ${patConsoleUrl(runtimeBaseURL)} or set ${resolved.tokenEnv}`
     }
     return new QoderCloudClient({
       baseURL: runtimeBaseURL,
@@ -363,14 +424,11 @@ export function apply(ctx: Context, config: Config): void {
   const isAuthFailureMessage = (msg: string): boolean =>
     /\b(?:401|403)\b|unauthorized|invalid pt-token|token is not active|token_invalid|authentication_error|bad token/i.test(msg)
 
-  const isLoopbackHost = (hostname: string): boolean =>
-    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
-
   const configureAuth = async (
     params: { token: string; baseURL?: string | undefined; autoDetectRegion?: boolean | undefined },
     signal?: AbortSignal,
   ): Promise<{ persisted: boolean; baseURL: string }> => {
-    const cleanToken = params.token.trim()
+    const cleanToken = extractPatToken(params.token)
     if (cleanToken.length === 0) {
       throw new Error('请输入 Personal Access Token')
     }
