@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -1642,5 +1643,281 @@ describe('Dual-channel SSE + REST event reconciliation (fast-idle hang preventio
     // Must appear exactly once (no duplicate emission when REST reconciles after SSE delivered DEDUPED_PONG)
     expect(texts.filter(t => t.includes('DEDUPED_PONG'))).toHaveLength(1)
     expect(chunks.some(c => c.type === 'finish')).toBe(true)
+  })
+})
+
+describe('Dynamic /models catalog resolution for Bots, Multi-Bot Teams & Dreams', () => {
+  const idleStream = async (s: StreamContext) => {
+    s.emit({ type: 'agent.message', content: [{ type: 'text', text: 'Bot catalog model ok.' }] })
+    s.emit({ type: 'session.status_idle', stop_reason: { type: 'end_turn' } })
+  }
+
+  async function mountBotsPlugin(extraConfig: plugin.Config) {
+    const ctx = new Context()
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FixtureWorkingDirectory)
+    await ctx.plugin(SystemPromptRuntime)
+    await ctx.plugin(SubagentRuntime)
+    await ctx.plugin(ToolRuntime)
+    const fiber = await ctx.plugin(plugin, {
+      repository: 'none',
+      ...extraConfig,
+    })
+    cleanups.push(() => fiber.dispose())
+    const provider = ctx.subagents.getProvider('qoder-bots') as SubagentProvider
+    return { ctx, provider }
+  }
+
+  it('auto-selects an available model from /models when ultimate is absent or disabled across subagent, Bot Mode, Team & Dream flows', async () => {
+    const mock = await startMockQoder({
+      environments: [{ id: 'env_cn', name: 'Default', config: { type: 'cloud' } }],
+      models: [
+        { id: 'ultimate', display_name: 'Ultimate', is_enabled: false },
+        { id: 'auto', display_name: 'Auto', is_enabled: true, is_default: true },
+        { id: 'standard', display_name: 'Standard', is_enabled: true },
+      ],
+      stream: idleStream,
+    })
+    cleanups.push(mock.close)
+
+    const { provider } = await mountBotsPlugin({ baseURL: mock.baseURL, token: 'pt-test' })
+    const run = await provider.start!({
+      cwd: plain,
+      prompt: [{ type: 'text', text: 'Check repo health' }],
+      parent: {} as Agent,
+      signal: new AbortController().signal,
+    })
+    const subRes = await run.result
+    await run.dispose()
+    expect(subRes.stopReason).toBe('completed')
+
+    const firstBotReq = mock.requests.find(r => r.method === 'POST' && r.path === '/agents')!.body
+    expect(firstBotReq).toEqual(expect.objectContaining({
+      name: 'dsh-bot-coder',
+      model: 'auto',
+    }))
+
+    // Multi-Bot Team coordinator + Advisor both resolve available `/models` entries instead of hardcoded `ultimate`.
+    const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+    const manager = new BotManager({
+      configured: () => ({ environmentId: 'env_cn' }),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      autoMemory: true,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const { team } = await manager.createTeamBot(client, {
+      name: 'cn-squad',
+      members: ['code-reviewer'],
+    }, AbortSignal.timeout(5_000))
+    expect(team.model).toBe('auto')
+    const teamCreateReq = mock.requests.filter(r => r.method === 'POST' && r.path === '/agents').at(-1)!.body
+    expect(teamCreateReq.model).toBe('auto')
+    expect(teamCreateReq.multiagent.agents).toContain({ type: 'advisor', model: 'auto' })
+
+    // Dream memory consolidation falls back to an available catalog model even if an older Bot recorded `ultimate`.
+    mock.agents[0]!.model = 'ultimate'
+    const dreams = new plugin.DreamManager(manager)
+    const dreamOutcome = await dreams.startDream(client, {
+      botIdOrName: mock.agents[0]!.id,
+      waitMs: 500,
+      pollIntervalMs: 25,
+    }, AbortSignal.timeout(5_000))
+    expect(dreamOutcome.switched).toBe(true)
+    const dreamReq = mock.requests.find(r => r.method === 'POST' && r.path === '/dreams')!.body
+    expect(dreamReq.model).toBe('auto')
+  })
+
+  it('selects enabled enterprise mode-* models by display_name, skips confidential tiers by default, and works in QoderBotAdapter', async () => {
+    const mock = await startMockQoder({
+      environments: [{ id: 'env_ent', name: 'Enterprise', config: { type: 'cloud' } }],
+      models: [
+        { id: 'mode-ultra', display_name: '旗舰（Ultra）', is_enabled: false },
+        { id: 'mode-confidential', display_name: '机密（Confidential）', is_enabled: true },
+        { id: 'mode-pro', display_name: '高级（Pro）', is_enabled: true },
+        { id: 'mode-std', display_name: '基础（Standard）', is_enabled: true },
+      ],
+      stream: idleStream,
+    })
+    cleanups.push(mock.close)
+
+    const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+    const manager = new BotManager({
+      configured: () => ({}),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      autoMemory: false,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const adapter = new QoderBotAdapter({
+      client: async () => client,
+      manager,
+      attachments: () => undefined,
+      turnContext: () => ({ cwd: plain, asker: undefined }),
+      repository: 'none',
+      gitToken: async () => undefined,
+      gitTokenEnv: 'QODER_GIT_TOKEN',
+      gitUsername: undefined,
+      branchPrefix: 'qoder-bots/',
+      toolConfirmation: 'allow',
+      environmentVariables: {},
+    })
+
+    const chunks = await collectChunks(adapter.stream({
+      provider: BOT_PROVIDER,
+      model: BOT_ACTIVE_MODEL,
+      messages: [{
+        id: 'u1',
+        role: 'user',
+        source: { kind: 'user' },
+        content: [{ type: 'text', text: 'Enterprise Bot Mode check' }],
+      } as unknown as RequestMessage],
+      sessionId: 'dsh_ent_1' as GenerateOptions['sessionId'],
+      signal: AbortSignal.timeout(5_000),
+    }))
+    expect(blockTexts(chunks, 'text')).toEqual(['Bot catalog model ok.'])
+    expect(mock.requests.find(r => r.method === 'POST' && r.path === '/agents')!.body.model).toBe('mode-pro')
+
+    expect(plugin.selectBotModels([
+      { id: 'mode-conf', display_name: '机密（Confidential）', is_enabled: true },
+      { id: 'mode-qwen', display_name: 'Qwen4-Max', is_enabled: true },
+    ])[0]).toBe('mode-qwen')
+  })
+
+  it('retries POST /agents and POST /dreams with the next candidate if the server rejects the first automatic model choice', async () => {
+    const mock = await startMockQoder({
+      environments: [{ id: 'env_1', name: 'Default', config: { type: 'cloud' } }],
+      models: [
+        { id: 'ultimate', display_name: 'Ultimate', is_enabled: true },
+        { id: 'auto', display_name: 'Auto', is_enabled: true },
+      ],
+      rejectAgentModels: ['ultimate'],
+      rejectDreamModels: ['auto'],
+      stream: idleStream,
+    })
+    cleanups.push(mock.close)
+
+    const { provider } = await mountBotsPlugin({ baseURL: mock.baseURL, token: 'pt-test' })
+    const run = await provider.start!({
+      cwd: plain,
+      prompt: [{ type: 'text', text: 'Fallback on POST rejection' }],
+      parent: {} as Agent,
+      signal: new AbortController().signal,
+    })
+    const res = await run.result
+    await run.dispose()
+    expect(res.stopReason).toBe('completed')
+
+    const agentAttempts = mock.requests.filter(r => r.method === 'POST' && r.path === '/agents').map(r => r.body.model)
+    expect(agentAttempts).toEqual(['ultimate', 'auto'])
+
+    // Dream retry falls back from bot's `auto` (rejected on /dreams) to `ultimate`
+    const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+    const manager = new BotManager({
+      configured: () => ({ environmentId: 'env_1' }),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      autoMemory: true,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const dreams = new plugin.DreamManager(manager)
+    await dreams.startDream(client, {
+      botIdOrName: mock.agents[0]!.id,
+      waitMs: 500,
+      pollIntervalMs: 25,
+    }, AbortSignal.timeout(5_000))
+    const dreamAttempts = mock.requests.filter(r => r.method === 'POST' && r.path === '/dreams').map(r => r.body.model)
+    expect(dreamAttempts).toEqual(['auto', 'ultimate'])
+  })
+
+  it('matches explicit model by display_name, validates updateBotConfig, and preserves interactive existing-bot selection', async () => {
+    const catalog = [
+      { id: 'auto', display_name: 'Auto', is_enabled: true },
+      { id: 'qmodel_latest', display_name: 'Qwen4-Max', is_enabled: true },
+    ]
+    const mock = await startMockQoder({
+      environments: [{ id: 'env_1', name: 'Default', config: { type: 'cloud' } }],
+      models: catalog,
+      stream: idleStream,
+    })
+    cleanups.push(mock.close)
+
+    const matched = await mountBotsPlugin({ baseURL: mock.baseURL, token: 'pt-test', model: 'Qwen4-Max' })
+    const run = await matched.provider.start!({
+      cwd: plain,
+      prompt: [{ type: 'text', text: 'Explicit display_name' }],
+      parent: {} as Agent,
+      signal: new AbortController().signal,
+    })
+    await run.result
+    await run.dispose()
+    expect(mock.requests.find(r => r.method === 'POST' && r.path === '/agents')!.body.model).toBe('qmodel_latest')
+
+    // updateBotConfig resolves display_name and rejects unavailable models clearly
+    const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+    const manager = new BotManager({
+      configured: () => ({ environmentId: 'env_1' }),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      autoMemory: false,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const updated = await manager.updateBotConfig(client, mock.agents[0]!.id, { model: 'Auto' }, AbortSignal.timeout(5_000))
+    expect(updated.model).toBe('auto')
+    await assert.rejects(
+      () => manager.updateBotConfig(client, mock.agents[0]!.id, { model: 'nonexistent-model' }, AbortSignal.timeout(5_000)),
+      /configured model "nonexistent-model" is not available for this Qoder Cloud account \(available: auto \(Auto\), qmodel_latest \(Qwen4-Max\)\)/,
+    )
+
+    // Missing explicit config model does not leak a MemoryStore and throws available list
+    const missingMock = await startMockQoder({
+      environments: [{ id: 'env_1', name: 'Default', config: { type: 'cloud' } }],
+      models: catalog,
+      stream: idleStream,
+    })
+    cleanups.push(missingMock.close)
+    const missing = await mountBotsPlugin({ baseURL: missingMock.baseURL, token: 'pt-test', model: 'nonexistent-model' })
+    await assert.rejects(
+      () => missing.provider.start!({
+        cwd: plain,
+        prompt: [{ type: 'text', text: 'Bad explicit model' }],
+        parent: {} as Agent,
+        signal: new AbortController().signal,
+      }),
+      /configured model "nonexistent-model" is not available for this Qoder Cloud account \(available: auto \(Auto\), qmodel_latest \(Qwen4-Max\)\)/,
+    )
+    expect(missingMock.memoryStores).toHaveLength(0)
+
+    // Interactive selection of an existing agent still succeeds even when explicit `defaultModel` is unavailable
+    const interactiveMock = await startMockQoder({
+      environments: [{ id: 'env_1', name: 'Default', config: { type: 'cloud' } }],
+      agents: [{ id: 'agent_team', name: 'Team Agent', model: { id: 'qmodel_latest', effort: 'high' } }],
+      models: catalog,
+      stream: idleStream,
+    })
+    cleanups.push(interactiveMock.close)
+    const interactiveClient = new QoderCloudClient({ baseURL: interactiveMock.baseURL, token: 'pt-test' })
+    const interactiveManager = new BotManager({
+      configured: () => ({}),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      defaultModel: 'nonexistent-model',
+      autoMemory: false,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const resolved = await interactiveManager.resolve(
+      interactiveClient,
+      async questions => ({
+        answers: questions.map(q => ({ id: q.id, selected: ['🤖 Team Agent · agent_team'] })),
+      }),
+      AbortSignal.timeout(5_000),
+    )
+    expect(resolved.bot.id).toBe('agent_team')
+    expect(resolved.bot.model).toBe('qmodel_latest')
   })
 })

@@ -32,11 +32,13 @@ import {
 } from './bot-constants.ts'
 import {
   AGENT_TOOLSET,
+  QoderCloudError,
   type AgentView,
   type CreateAgentRequest,
   type EnvironmentView,
   type MemoryEntryView,
   type MemoryStoreView,
+  type ModelView,
   type QoderCloudClient,
   type SessionResource,
   type SessionView,
@@ -59,6 +61,17 @@ export const DEFAULT_ENVIRONMENT_NAME = 'dsh-bots-default'
 
 /** Default bot template used when auto-provisioning the first bot. */
 export const DEFAULT_TEMPLATE_ID = 'general-coder'
+
+/** Preferred model ID when `model` is not explicitly configured and `ultimate` is available. */
+export const DEFAULT_BOT_MODEL = 'ultimate'
+
+const PREFERRED_MODEL_IDS = [DEFAULT_BOT_MODEL, 'auto', 'performance', 'standard', 'fast', 'efficient'] as const
+const PREFERRED_DISPLAY_PATTERNS: readonly RegExp[] = [
+  /\b(?:ultimate|ultra)\b|旗舰/i,
+  /\bauto\b|自动/i,
+  /\b(?:pro|performance)\b|高级/i,
+  /\bstandard\b|基础/i,
+]
 
 const ENVIRONMENT_QUESTION = 'qoder-bots-environment'
 const BOT_QUESTION = 'qoder-bots-bot'
@@ -109,7 +122,8 @@ export interface BotManagerOptions {
   readonly configured: () => BotSelection
   readonly defaultBotName: string
   readonly defaultTemplateId: string
-  readonly defaultModel: string
+  /** Explicit default model configured by the user; unset picks an available model from `/models`. */
+  readonly defaultModel?: string | undefined
   readonly autoMemory: boolean
   readonly entryId: string
   readonly persist: (selection: BotSelection) => Promise<boolean>
@@ -186,9 +200,92 @@ export function desktopSlotIdForBot(botId: string): string {
 export function modelIdOf(model: unknown): string {
   if (typeof model === 'string' && model.length > 0) return model
   if (typeof model === 'object' && model !== null && typeof (model as { id?: unknown }).id === 'string') {
-    return (model as { id: string }).id
+    const id = (model as { id: string }).id
+    if (id.length > 0) return id
   }
-  return 'ultimate'
+  return DEFAULT_BOT_MODEL
+}
+
+/** Human-readable model summary from an `AgentView.model` string or `{id, effort}` object. */
+export function formatBotModel(model: unknown): string | undefined {
+  if (typeof model === 'string' && model.length > 0) return model
+  if (typeof model === 'object' && model !== null && typeof (model as { id?: unknown }).id === 'string') {
+    const { id, effort } = model as { id: string; effort?: unknown }
+    if (id.length > 0) return typeof effort === 'string' && effort.length > 0 ? `${id} (${effort})` : id
+  }
+  return undefined
+}
+
+export function isModelRejectionError(error: unknown): boolean {
+  return error instanceof QoderCloudError
+    && error.status === 400
+    && error.errorType === 'invalid_request_error'
+    && /\bmodel\b/i.test(error.message)
+}
+
+function matchCatalogModel(enabled: readonly ModelView[], requested: string): ModelView | undefined {
+  const needle = requested.trim()
+  const lower = needle.toLowerCase()
+  return enabled.find(item => item.id === needle)
+    ?? enabled.find(item => item.id.toLowerCase() === lower)
+    ?? enabled.find(item => item.display_name?.trim() === needle)
+    ?? enabled.find(item => item.display_name?.trim().toLowerCase() === lower)
+}
+
+/**
+ * Order candidate model IDs for creating or updating a Qoder Bot / Team / Dream
+ * against the account's live `/models` catalog.
+ *
+ * - When `requested` is explicitly configured, match it against enabled catalog
+ *   entries (by `id` or `display_name`) or fail with the account's available list.
+ * - When `requested` is omitted, prefer `ultimate`, server `is_default`, `auto`
+ *   and standard tier IDs, opaque `mode-*` tier display names (`旗舰` / `Auto` /
+ *   `高级` / `基础`), and finally the first enabled general model.
+ * - When `models` is empty (e.g. a gateway without `/models`), fall back to
+ *   `requested` or `[ultimate, auto]`.
+ */
+export function selectBotModels(models: readonly ModelView[], requested?: string | undefined): readonly string[] {
+  const trimmed = requested?.trim()
+  const explicit = trimmed !== undefined && trimmed.length > 0 ? trimmed : undefined
+  const valid = models.filter(item => typeof item.id === 'string' && item.id.trim().length > 0)
+  if (valid.length === 0) {
+    return explicit !== undefined ? [explicit] : [DEFAULT_BOT_MODEL, 'auto']
+  }
+  const enabled = valid.filter(item => item.is_enabled !== false)
+  if (enabled.length === 0) {
+    throw new Error('qoder-bots: no enabled models are available for this Qoder Cloud account')
+  }
+  if (explicit !== undefined) {
+    const matched = matchCatalogModel(enabled, explicit)
+    if (matched !== undefined) return [matched.id]
+    const preview = enabled
+      .slice(0, 8)
+      .map(item => item.display_name && item.display_name !== item.id ? `${item.id} (${item.display_name})` : item.id)
+      .join(', ')
+    const more = enabled.length > 8 ? `, … (${enabled.length} total)` : ''
+    throw new Error(
+      `qoder-bots: configured model "${explicit}" is not available for this Qoder Cloud account `
+      + `(available: ${preview}${more}). Remove "model" from the plugin config to select automatically, or choose an available model id.`,
+    )
+  }
+
+  const candidates: string[] = []
+  const push = (item: ModelView | undefined): void => {
+    if (item !== undefined && !candidates.includes(item.id)) candidates.push(item.id)
+  }
+  push(enabled.find(item => item.id === DEFAULT_BOT_MODEL))
+  push(enabled.find(item => item.is_default === true))
+  for (const id of PREFERRED_MODEL_IDS) {
+    push(enabled.find(item => item.id === id))
+  }
+  for (const pattern of PREFERRED_DISPLAY_PATTERNS) {
+    push(enabled.find(item => pattern.test(item.display_name ?? '')))
+  }
+  for (const item of enabled) {
+    if (!/confidential|机密/i.test(item.display_name ?? '')) push(item)
+  }
+  for (const item of enabled) push(item)
+  return candidates
 }
 
 export function toBotProfile(agent: AgentView): BotProfile {
@@ -456,6 +553,19 @@ export class BotManager {
     }
   }
 
+  /** Fetch `/models` catalog, degrading gracefully to `[]` if an older/mock gateway omits `/models`. */
+  async fetchAvailableModels(client: QoderCloudClient, signal?: AbortSignal): Promise<readonly ModelView[]> {
+    try {
+      return (await client.listModels(signal)).data
+    } catch (error: unknown) {
+      signal?.throwIfAborted()
+      if (error instanceof QoderCloudError && (error.status === 401 || error.status === 403)) {
+        throw error
+      }
+      return []
+    }
+  }
+
   /** List all active Qoder Cloud Agents projected as BotProfiles (managed bots first). */
   async listBots(client: QoderCloudClient, signal?: AbortSignal): Promise<BotProfile[]> {
     const agents = active((await client.listAgents(signal)).data).map(toBotProfile)
@@ -474,6 +584,7 @@ export class BotManager {
     client: QoderCloudClient,
     input: CreateBotInput = {},
     signal?: AbortSignal,
+    preloadedModels?: readonly ModelView[],
   ): Promise<BotProfile> {
     const tpl = input.templateId !== undefined
       ? findBotTemplate(input.templateId)
@@ -491,6 +602,10 @@ export class BotManager {
       }
       return profile
     }
+
+    const explicitModel = input.model?.trim() || this.options.defaultModel?.trim() || undefined
+    const models = preloadedModels ?? await this.fetchAvailableModels(client, signal)
+    const candidates = selectBotModels(models, explicitModel)
 
     const wantMemory = input.withMemory ?? this.options.autoMemory
     const memoryStore = wantMemory
@@ -517,7 +632,6 @@ export class BotManager {
     const fullSystem = systemSections.join('\n\n')
     const avatar = input.avatar ?? tpl?.avatar ?? '🤖'
     const description = input.description ?? tpl?.description ?? 'Managed by DeepSeek Harness dsh-qoder-bots'
-    const model = input.model ?? this.options.defaultModel
 
     const metadata: Record<string, string> = {
       [BOT_META_FLAG]: 'true',
@@ -535,35 +649,43 @@ export class BotManager {
       ? skillIds.map(id => ({ type: 'custom' as const, skill_id: id }))
       : undefined
 
-    let created: AgentView
-    try {
-      created = await client.createAgent({
+    let effectiveBrowser = browserEnabled
+    let lastError: unknown
+    for (let index = 0; index < candidates.length; index++) {
+      const candidate = candidates[index]!
+      const attemptCreate = (useBrowser: boolean): Promise<AgentView> => client.createAgent({
         name,
-        model,
+        model: candidate,
         description,
         system: fullSystem,
-        tools: buildBotTools({ enabledTools: tpl?.enabledTools, approvalMode, browserEnabled }),
+        tools: buildBotTools({ enabledTools: tpl?.enabledTools, approvalMode, browserEnabled: useBrowser }),
         ...skillsPayload !== undefined ? { skills: skillsPayload } : {},
-        metadata,
+        metadata: useBrowser ? metadata : { ...metadata, [BOT_META_BROWSER_ENABLED]: 'false' },
       }, signal)
-    } catch (error: unknown) {
-      // Graceful fallback if an older/BYOC gateway rejects `browser_toolset_20260714`
-      if (browserEnabled && String(error).includes(BROWSER_TOOLSET)) {
-        created = await client.createAgent({
-          name,
-          model,
-          description,
-          system: fullSystem,
-          tools: buildBotTools({ enabledTools: tpl?.enabledTools, approvalMode, browserEnabled: false }),
-          ...skillsPayload !== undefined ? { skills: skillsPayload } : {},
-          metadata: { ...metadata, [BOT_META_BROWSER_ENABLED]: 'false' },
-        }, signal)
-      } else {
-        throw error
+
+      try {
+        const created = await attemptCreate(effectiveBrowser)
+        return toBotProfile(created)
+      } catch (error: unknown) {
+        let currentError = error
+        // Graceful fallback if an older/BYOC gateway rejects `browser_toolset_20260714`
+        if (effectiveBrowser && String(currentError).includes(BROWSER_TOOLSET)) {
+          effectiveBrowser = false
+          try {
+            const created = await attemptCreate(false)
+            return toBotProfile(created)
+          } catch (retryError: unknown) {
+            currentError = retryError
+          }
+        }
+        lastError = currentError
+        if (!isModelRejectionError(currentError) || explicitModel !== undefined || index + 1 >= candidates.length) {
+          throw currentError
+        }
       }
     }
 
-    return toBotProfile(created)
+    throw lastError instanceof Error ? lastError : new Error('qoder-bots: failed to create managed bot')
   }
 
   /**
@@ -626,11 +748,22 @@ export class BotManager {
         }) as unknown as NonNullable<UpdateAgentRequest['tools']>)
       : undefined
 
+    const requestedPatchModel = patch.model?.trim()
+    let resolvedPatchModel: string | undefined
+    if (requestedPatchModel !== undefined && requestedPatchModel.length > 0) {
+      if (requestedPatchModel === current.model) {
+        resolvedPatchModel = current.model
+      } else {
+        const models = await this.fetchAvailableModels(client, signal)
+        resolvedPatchModel = selectBotModels(models, requestedPatchModel)[0]
+      }
+    }
+
     const updated = await client.updateAgent(agent.id, {
       ...agent.version !== undefined ? { version: agent.version } : {},
       ...patch.name !== undefined && patch.name.trim().length > 0 ? { name: patch.name.trim() } : {},
       ...patch.description !== undefined ? { description: patch.description } : {},
-      ...patch.model !== undefined && patch.model.trim().length > 0 ? { model: patch.model.trim() } : {},
+      ...resolvedPatchModel !== undefined ? { model: resolvedPatchModel } : {},
       ...nextSystem !== (agent.system ?? '') ? { system: nextSystem } : {},
       ...nextTools !== undefined ? { tools: nextTools } : {},
       ...patch.skillIds !== undefined
@@ -943,6 +1076,16 @@ export class BotManager {
     if (teamName.length === 0) throw new Error('qoder-bots: team name must not be empty')
     if (input.members.length === 0) throw new Error('qoder-bots: at least one member bot is required to form a team')
 
+    const models = await this.fetchAvailableModels(client, signal)
+    const explicitModel = input.model?.trim() || this.options.defaultModel?.trim() || undefined
+    const modelCandidates = selectBotModels(models, explicitModel)
+    const explicitAdvisorInput = typeof input.advisorModel === 'string' && input.advisorModel.trim().length > 0
+      ? input.advisorModel.trim()
+      : undefined
+    const resolvedExplicitAdvisor = explicitAdvisorInput !== undefined
+      ? selectBotModels(models, explicitAdvisorInput)[0]
+      : undefined
+
     const existingBots = await this.listBots(client, signal)
     const resolvedMembers: BotProfile[] = []
     const seenIds = new Set<string>()
@@ -959,7 +1102,7 @@ export class BotManager {
         if (tpl === undefined) {
           throw new Error(`qoder-bots: "${ref}" is neither an existing bot nor a built-in template slug`)
         }
-        member = await this.createBot(client, { templateId: tpl.id }, signal)
+        member = await this.createBot(client, { templateId: tpl.id }, signal, models)
       }
       if (member.isTeam) {
         throw new Error(`qoder-bots: member "${member.name}" (${member.id}) is already a coordinator team (Qoder Cloud multiagent depth limit is 1)`)
@@ -1012,44 +1155,59 @@ export class BotManager {
     if (memoryStore !== undefined) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
     systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS)
 
-    const rosterEntries: NonNullable<CreateAgentRequest['multiagent']>['agents'] = resolvedMembers.map(m => m.id)
-    if (input.includeSelf) {
-      rosterEntries.push({ type: 'self' })
-    }
-    const advisorModel = input.advisorModel === false
-      ? undefined
-      : (input.advisorModel ?? this.options.defaultModel)
-    if (advisorModel !== undefined) {
-      rosterEntries.push({ type: 'advisor', model: advisorModel })
-    }
-
-    const model = input.model ?? this.options.defaultModel
     const description = input.description
       ?? `Multi-Bot Team (${resolvedMembers.map(m => `${m.avatar} ${m.name}`).join(' + ')})`
 
-    const created = await client.createAgent({
-      name: teamName,
-      model,
-      description,
-      system: systemSections.join('\n\n'),
-      tools: [
-        { type: AGENT_TOOLSET },
-        MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
-      ],
-      multiagent: {
-        type: 'coordinator',
-        agents: rosterEntries,
-      },
-      metadata: {
-        [BOT_META_FLAG]: 'true',
-        [BOT_META_TEAM_FLAG]: 'true',
-        [BOT_META_AVATAR]: '👥',
-        [BOT_META_TEAM_MEMBERS]: resolvedMembers.map(m => m.id).join(','),
-        ...memoryStore !== undefined ? { [BOT_META_MEMORY_STORE_ID]: memoryStore.id } : {},
-      },
-    }, signal)
+    let lastError: unknown
+    for (let index = 0; index < modelCandidates.length; index++) {
+      const candidate = modelCandidates[index]!
+      const rosterEntries: NonNullable<CreateAgentRequest['multiagent']>['agents'] = resolvedMembers.map(m => m.id)
+      if (input.includeSelf) {
+        rosterEntries.push({ type: 'self' })
+      }
+      const advisorModel = input.advisorModel === false
+        ? undefined
+        : (resolvedExplicitAdvisor ?? candidate)
+      if (advisorModel !== undefined) {
+        rosterEntries.push({ type: 'advisor', model: advisorModel })
+      }
 
-    return { team: toBotProfile(created), members: resolvedMembers }
+      try {
+        const created = await client.createAgent({
+          name: teamName,
+          model: candidate,
+          description,
+          system: systemSections.join('\n\n'),
+          tools: [
+            { type: AGENT_TOOLSET },
+            MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
+          ],
+          multiagent: {
+            type: 'coordinator',
+            agents: rosterEntries,
+          },
+          metadata: {
+            [BOT_META_FLAG]: 'true',
+            [BOT_META_TEAM_FLAG]: 'true',
+            [BOT_META_AVATAR]: '👥',
+            [BOT_META_TEAM_MEMBERS]: resolvedMembers.map(m => m.id).join(','),
+            ...memoryStore !== undefined ? { [BOT_META_MEMORY_STORE_ID]: memoryStore.id } : {},
+          },
+        }, signal)
+        return { team: toBotProfile(created), members: resolvedMembers }
+      } catch (error: unknown) {
+        lastError = error
+        const canRetryAutoModel = isModelRejectionError(error)
+          && explicitModel === undefined
+          && explicitAdvisorInput === undefined
+          && index + 1 < modelCandidates.length
+        if (!canRetryAutoModel) {
+          throw error
+        }
+      }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error('qoder-bots: failed to create multi-bot team')
   }
 
   /**
@@ -1141,7 +1299,15 @@ export class BotManager {
         ],
       })
     }
+    let preloadedModels: readonly ModelView[] | undefined
+    let previewModel = options.defaultModel ?? DEFAULT_BOT_MODEL
     if (botPlan?.kind === 'ask') {
+      preloadedModels = await this.fetchAvailableModels(client, signal)
+      try {
+        previewModel = selectBotModels(preloadedModels, options.defaultModel)[0] ?? previewModel
+      } catch {
+        // Defer any invalid explicit `model` error until the user chooses to create the default bot.
+      }
       questions.push({
         id: BOT_QUESTION,
         header: 'Qoder Bots',
@@ -1151,7 +1317,7 @@ export class BotManager {
         options: [
           {
             label: `Create "${botPlan.defaultTemplate.avatar} ${options.defaultBotName}" (${botPlan.defaultTemplate.id})`,
-            description: `${botPlan.defaultTemplate.description} · model ${options.defaultModel}`,
+            description: `${botPlan.defaultTemplate.description} · model ${previewModel}`,
           },
           ...botPlan.candidates.map(bot => ({
             label: botLabel(bot),
@@ -1191,7 +1357,7 @@ export class BotManager {
       const effectivePlan: BotPlan = answer === undefined && botPlan.kind === 'ask'
         ? { kind: 'create', template: botPlan.defaultTemplate }
         : botPlan
-      resolvedBot = await this.applyBot(client, effectivePlan, answer, signal)
+      resolvedBot = await this.applyBot(client, effectivePlan, answer, signal, preloadedModels)
       if (explicitBot === undefined) {
         toPersist.botId = resolvedBot.id
       }
@@ -1313,6 +1479,7 @@ export class BotManager {
     plan: BotPlan,
     answer: AskUserQuestionAnswer | undefined,
     signal: AbortSignal,
+    preloadedModels?: readonly ModelView[],
   ): Promise<BotProfile> {
     if (plan.kind === 'use') return plan.bot
     if (plan.kind === 'ask') {
@@ -1333,6 +1500,6 @@ export class BotManager {
       name: this.options.defaultBotName,
       templateId: tpl.id,
       model: this.options.defaultModel,
-    }, signal)
+    }, signal, preloadedModels)
   }
 }

@@ -91,6 +91,13 @@ export interface MockDreamState {
   _polls: number
 }
 
+export interface MockModelEntry {
+  id: string
+  display_name?: string
+  is_enabled?: boolean
+  is_default?: boolean
+}
+
 /** Scriptable stand-in for the Qoder Cloud Agents Managed API gateway (`/api/v1/cloud`). */
 export async function startMockQoder(options: {
   environments?: {
@@ -102,6 +109,12 @@ export async function startMockQoder(options: {
     usage?: { credits: number }
   }[]
   agents?: MockAgentState[]
+  /** When set, `GET /models` serves this list and `POST /agents`, `POST /agents/{id}`, and `POST /dreams` enforce enabled catalog membership. */
+  models?: MockModelEntry[]
+  /** Extra model IDs rejected by `POST /agents` with 400 `invalid_request_error` even if listed in `models`. */
+  rejectAgentModels?: string[]
+  /** Extra model IDs rejected by `POST /dreams` with 400 `invalid_request_error` even if listed in `models`. */
+  rejectDreamModels?: string[]
   memoryStores?: MockMemoryStoreState[]
   sessionHistory?: Record<string, Record<string, unknown>[]>
   stream: Script
@@ -226,9 +239,40 @@ export async function startMockQoder(options: {
       return json(200, hit)
     }
 
-    // Agents
+    // Models & Agents
+    const isModelAllowed = (modelField: unknown, rejectedList?: readonly string[]): boolean => {
+      const id = typeof modelField === 'string'
+        ? modelField
+        : (typeof modelField === 'object' && modelField !== null ? (modelField as { id?: unknown }).id : undefined)
+      if (typeof id !== 'string' || id.length === 0) return false
+      if (rejectedList?.includes(id)) return false
+      if (options.models !== undefined) {
+        const hit = options.models.find(m => m.id === id)
+        if (hit === undefined || hit.is_enabled === false) return false
+      }
+      return true
+    }
+    const rejectModel = () => json(400, {
+      type: 'error',
+      request_id: 'req_model_rejected',
+      error: { type: 'invalid_request_error', message: "Field 'model' must reference an available model." },
+    })
+
+    if (req.method === 'GET' && path === '/models' && options.models !== undefined) {
+      return json(200, { data: options.models })
+    }
     if (req.method === 'GET' && path === '/agents') return json(200, { data: agents })
     if (req.method === 'POST' && path === '/agents') {
+      if ((options.models !== undefined || options.rejectAgentModels !== undefined) && !isModelAllowed(body.model, options.rejectAgentModels)) {
+        return rejectModel()
+      }
+      if (options.models !== undefined || options.rejectAgentModels !== undefined) {
+        for (const entry of body.multiagent?.agents ?? []) {
+          if (typeof entry === 'object' && entry !== null && entry.type === 'advisor' && !isModelAllowed(entry.model, options.rejectAgentModels)) {
+            return rejectModel()
+          }
+        }
+      }
       const normalizedMultiagent = body.multiagent
         ? {
             type: body.multiagent.type,
@@ -261,6 +305,12 @@ export async function startMockQoder(options: {
       if (req.method === 'POST') {
         if (body.version !== undefined && body.version !== found.version) {
           return json(409, { type: 'error', error: { type: 'conflict_error', message: 'version mismatch' } })
+        }
+        if (body.model !== undefined) {
+          if ((options.models !== undefined || options.rejectAgentModels !== undefined) && !isModelAllowed(body.model, options.rejectAgentModels)) {
+            return rejectModel()
+          }
+          found.model = body.model
         }
         if (body.name !== undefined) found.name = body.name
         if (body.description !== undefined) found.description = body.description ?? ''
@@ -480,6 +530,9 @@ export async function startMockQoder(options: {
       return json(200, { data: dreams.filter(d => !d.archived_at) })
     }
     if (req.method === 'POST' && path === '/dreams') {
+      if ((options.models !== undefined || options.rejectDreamModels !== undefined) && !isModelAllowed(body.model, options.rejectDreamModels)) {
+        return rejectModel()
+      }
       const inputStoreRef = (body.inputs ?? []).find((i: any) => i.type === 'memory_store')
       const inputSessionsRef = (body.inputs ?? []).find((i: any) => i.type === 'sessions')
       const srcStore = memoryStores.find(s => s.id === inputStoreRef?.memory_store_id)

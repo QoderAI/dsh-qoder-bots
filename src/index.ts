@@ -38,8 +38,11 @@ import type {} from '@deepseek-ai/dsh-llm'
 import { createBotApiHandlers } from './api-routes.ts'
 import {
   BotManager,
+  DEFAULT_BOT_MODEL,
   DEFAULT_TEMPLATE_ID,
   SelectionRequiredError,
+  formatBotModel,
+  selectBotModels,
   type Asker,
   type BotProfile,
   type BotSelection,
@@ -65,7 +68,7 @@ import {
   type BotWorkspaceStep,
   type EnrichedSessionThreadView,
 } from './bot-workspace.ts'
-import { DEFAULT_BASE_URL, QoderCloudClient, QoderCloudError } from './client.ts'
+import { DEFAULT_BASE_URL, QoderCloudClient, QoderCloudError, type ModelView } from './client.ts'
 import { COMMAND_NAME, qoderBotCommand, splitCommandArgs } from './command.ts'
 import { DreamManager } from './dreams.ts'
 import { detectRepository, httpsRemote } from './git.ts'
@@ -95,6 +98,7 @@ export {
   BotManager,
   BotWorkspaceRunner,
   COMMAND_NAME,
+  DEFAULT_BOT_MODEL,
   DreamManager,
   LiveSessionTracker,
   MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
@@ -109,12 +113,14 @@ export {
   enrichThreadsFromEvents,
   extractPatToken,
   findBotTemplate,
+  formatBotModel,
   httpsRemote,
   parseAdoptSessionDirective,
   parseLeadingBotDirective,
   patConsoleUrl,
   prepareMultimodalContent,
   projectSessionEventsToMessages,
+  selectBotModels,
   splitBotHistory,
   splitCommandArgs,
   validatePosixCron5,
@@ -126,6 +132,7 @@ export {
   type BotWorkspaceStep,
   type CustomToolHandler,
   type EnrichedSessionThreadView,
+  type ModelView,
 }
 
 export const name = 'qoder-bots'
@@ -151,7 +158,7 @@ export interface Config {
   defaultBotName?: string
   /** Default built-in template slug when provisioning the initial bot (default `general-coder`). */
   defaultTemplate?: string
-  /** Cloud model ID for newly created bots (default `ultimate`). */
+  /** Cloud model ID for newly created bots (unset: pick an available model from `/models`, preferring `ultimate` then `auto`). */
   model?: string
   /** Automatically create & mount a persistent `MemoryStore` for every managed bot (default `true`). */
   autoMemory?: boolean
@@ -187,7 +194,7 @@ export const Config: z<Config> = z.object({
   botId: z.string().min(1).volatile(),
   defaultBotName: z.string().min(1).default(DEFAULT_BOT_NAME),
   defaultTemplate: z.string().min(1).default(DEFAULT_TEMPLATE_ID),
-  model: z.string().min(1).default('ultimate'),
+  model: z.string().min(1),
   autoMemory: z.boolean().default(true),
   environmentId: z.string().min(1).volatile(),
   repository: z.union(['auto', 'none'] as const).default('auto'),
@@ -202,8 +209,8 @@ export const Config: z<Config> = z.object({
   headers: z.dict(z.string()).default({}),
 }) as z<Config>
 
-type ResolvedConfig = Required<Omit<Config, 'baseURL' | 'token' | 'botId' | 'environmentId' | 'gitUsername'>>
-  & Pick<Config, 'baseURL' | 'token' | 'botId' | 'environmentId' | 'gitUsername'>
+type ResolvedConfig = Required<Omit<Config, 'baseURL' | 'token' | 'botId' | 'model' | 'environmentId' | 'gitUsername'>>
+  & Pick<Config, 'baseURL' | 'token' | 'botId' | 'model' | 'environmentId' | 'gitUsername'>
 
 const DEFAULT_TOKEN_ENV = 'QODER_PAT'
 const FALLBACK_TOKEN_ENVS = ['QODER_PERSONAL_ACCESS_TOKEN', 'QODER_ACCESS_TOKEN'] as const

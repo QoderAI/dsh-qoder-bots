@@ -39,12 +39,12 @@
    npm pack
    ```
 
-   得到 `qoder-ai-dsh-qoder-bots-0.1.1.tgz`。把它放到一个固定目录（例如 `~/dsh-plugins/`），profile 里记录的是这个路径。
+   得到 `qoder-ai-dsh-qoder-bots-0.1.5.tgz`。把它放到一个固定目录（例如 `~/dsh-plugins/`），profile 里记录的是这个路径。
 
 2. 安装到 dsh 的 web profile（其他 profile 换成对应名字），路径必须是绝对路径：
 
    ```bash
-   dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.1.tgz
+   dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.5.tgz
    ```
 
    Mac / Windows 客户端：在侧边栏「插件」→ 安装插件，填 tgz 的绝对路径。
@@ -81,7 +81,7 @@
        environmentId: env_xxx        # 不填：优先选用持久化云电脑（runtime_mode=shared）或自动创建
        botId: agent_xxx              # 不填：自动选择或新建默认 Bot
        defaultTemplate: general-coder
-       model: ultimate
+       model: ultimate               # 不填：自动从账号 /models 选取可用模型（优先 ultimate / auto）
 
        autoMemory: true              # 自动为每个托管 Bot 创建并挂载持久 MemoryStore
        repository: auto              # auto | none（委派/巡检时是否自动挂载当前 git origin）
