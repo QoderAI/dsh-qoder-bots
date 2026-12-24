@@ -115,6 +115,13 @@ export interface AgentView {
   readonly archived_at?: string | null
 }
 
+export interface ModelView {
+  readonly id: string
+  readonly display_name?: string | null
+  readonly is_enabled?: boolean | null
+  readonly is_default?: boolean | null
+}
+
 export interface SkillView {
   readonly id: string
   readonly display_title?: string
@@ -399,7 +406,13 @@ export class QoderCloudClient {
     })
   }
 
-  // --- Agents (Bots & Teams) ---
+  // --- Agents (Bots & Teams) & Models ---
+
+  listModels(signal?: AbortSignal): Promise<CursorPage<ModelView>> {
+    return this.call(signal, async () => ({
+      data: await collect(this.sdk.models.list({ limit: 100 }, { signal: signal ?? null })) as unknown as ModelView[],
+    }))
+  }
 
   listAgents(signal?: AbortSignal): Promise<CursorPage<AgentView>> {
     return this.call(signal, async () => ({

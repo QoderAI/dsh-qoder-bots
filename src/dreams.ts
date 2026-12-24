@@ -23,7 +23,15 @@ import {
   BOT_META_PREV_MEMORY_STORE_ID,
 } from './bot-constants.ts'
 import {createHash} from 'node:crypto'
-import { matchByIdOrName, toBotProfile, type BotManager, type BotProfile } from './bot-manager.ts'
+import {
+  DEFAULT_BOT_MODEL,
+  isModelRejectionError,
+  matchByIdOrName,
+  selectBotModels,
+  toBotProfile,
+  type BotManager,
+  type BotProfile,
+} from './bot-manager.ts'
 import {
   delay,
   type CreateDreamRequest,
@@ -134,13 +142,53 @@ export class DreamManager {
       }
     }
 
-    let dream = await client.createDream({
-      inputs,
-      model: options.model ?? bot.model ?? 'ultimate',
-      ...options.instructions !== undefined && options.instructions.trim().length > 0
-        ? { instructions: options.instructions.trim() }
-        : {},
-    }, signal)
+    const models = await this.bots.fetchAvailableModels(client, signal)
+    const explicitModel = options.model?.trim() || undefined
+    let candidates: readonly string[]
+    if (explicitModel !== undefined) {
+      candidates = selectBotModels(models, explicitModel)
+    } else {
+      const autoCandidates = selectBotModels(models)
+      const botModel = bot.model?.trim() || undefined
+      if (botModel !== undefined) {
+        if (models.length === 0) {
+          candidates = [botModel, ...autoCandidates.filter(id => id !== botModel)]
+        } else {
+          try {
+            const matchedBotModel = selectBotModels(models, botModel)[0]!
+            candidates = [matchedBotModel, ...autoCandidates.filter(id => id !== matchedBotModel)]
+          } catch {
+            candidates = autoCandidates
+          }
+        }
+      } else {
+        candidates = autoCandidates.length > 0 ? autoCandidates : [DEFAULT_BOT_MODEL]
+      }
+    }
+
+    let dream: DreamView | undefined
+    let lastError: unknown
+    for (let index = 0; index < candidates.length; index++) {
+      const candidate = candidates[index]!
+      try {
+        dream = await client.createDream({
+          inputs,
+          model: candidate,
+          ...options.instructions !== undefined && options.instructions.trim().length > 0
+            ? { instructions: options.instructions.trim() }
+            : {},
+        }, signal)
+        break
+      } catch (error: unknown) {
+        lastError = error
+        if (!isModelRejectionError(error) || explicitModel !== undefined || index + 1 >= candidates.length) {
+          throw error
+        }
+      }
+    }
+    if (dream === undefined) {
+      throw lastError instanceof Error ? lastError : new Error('qoder-bots: failed to create Dream consolidation job')
+    }
 
     // Record `dsh_last_dream_id` on the bot so `/qoder-bot dream apply` can find it automatically
     const freshAgent = await client.getAgent(bot.id, signal)
