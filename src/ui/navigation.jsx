@@ -1,7 +1,7 @@
 import { botIcon } from './controls.jsx'
 import { rosterSummary } from './status.js'
 import { formatTimeAgo } from './api.js'
-import { matchMessages } from './workbench.js'
+import { botItems, matchMessages } from './workbench.js'
 
 export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
   function Toolbar({ bot, view, panelId, toggleComputer, openMenu, roster, openSearch, status, label }) {
@@ -42,7 +42,7 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
       </header>
     )
   }
-  function Navigation({ panels, current, go, bot, counts, settings }) {
+  function Navigation({ panels, current, go, bot, counts, settings, togglePause, pausing }) {
     const ref = React.useRef(null)
     React.useLayoutEffect(() => {
       ref.current.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -64,12 +64,23 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
           ))}
         </div>
         {bot && (
-          <Action
-            icon="Settings2"
-            label="Bot 设置"
-            data-testid={'qoder-config-bot-btn-' + bot.name}
-            onClick={settings}
-          />
+          <div className="qb-nav-actions">
+            {togglePause && (
+              <Action
+                icon={bot.paused ? 'Play' : 'Pause'}
+                label={(bot.paused ? '恢复 ' : '暂停 ') + bot.name}
+                data-testid="qoder-toggle-pause-bot"
+                disabled={pausing}
+                onClick={() => togglePause(bot)}
+              />
+            )}
+            <Action
+              icon="Settings2"
+              label="Bot 设置"
+              data-testid={'qoder-config-bot-btn-' + bot.name}
+              onClick={settings}
+            />
+          </div>
         )}
       </nav>
     )
@@ -91,10 +102,12 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
     loading,
     overlay,
     close,
+    pinnedBots = '',
+    toggleBotPin,
   }) {
     const [query, search] = React.useState('')
     const all = dash?.bots || [],
-      filtered = all.filter((b) => b.name.toLowerCase().includes(query.trim().toLowerCase()))
+      filtered = botItems(all, pinnedBots, query)
     const env = dash?.environments?.find((e) => e.id === dash?.activeSelection?.environmentId)
     const body = (
       <div data-testid="qoder-bots-left-roster" className="qb-roster">
@@ -135,23 +148,39 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
               active ? label : null,
             )
             return (
-              <button
-                type="button"
-                key={b.id}
-                aria-current={active ? 'true' : undefined}
-                data-testid={'qoder-bot-card-' + b.name}
-                className="qb-rail-item"
-                title={summary.title || b.name}
-                onClick={() => choose(b)}
-              >
-                <Icon name={botIcon(b)} size={17} />
-                <span>{b.name}</span>
-                {summary.busy && (
-                  <span className="qb-running" aria-label={summary.label}>
-                    {summary.approval ? '待审批' : summary.label}
-                  </span>
+              <div key={b.id} className="qb-rail-row">
+                <button
+                  type="button"
+                  aria-current={active ? 'true' : undefined}
+                  data-testid={'qoder-bot-card-' + b.name}
+                  className="qb-rail-item"
+                  title={summary.title || b.name}
+                  onClick={() => choose(b)}
+                >
+                  <Icon name={botIcon(b)} size={17} />
+                  <span>{b.name}</span>
+                  {summary.paused ? (
+                    <span className="qb-paused-tag" aria-label={summary.label}>
+                      已暂停
+                    </span>
+                  ) : (
+                    summary.busy && (
+                      <span className="qb-running" aria-label={summary.label}>
+                        {summary.approval ? '待审批' : summary.label}
+                      </span>
+                    )
+                  )}
+                </button>
+                {toggleBotPin && (
+                  <Action
+                    className="qb-pin-bot"
+                    icon={b.pinned ? 'PinOff' : 'Pin'}
+                    label={(b.pinned ? '取消置顶 ' : '置顶 ') + b.name}
+                    aria-pressed={b.pinned}
+                    onClick={() => toggleBotPin(b)}
+                  />
                 )}
-              </button>
+              </div>
             )
           })}
           {!filtered.length && (
@@ -235,15 +264,41 @@ export function navigation(React, { Icon, Action, Dialog, SearchBox, Blank }) {
     configured,
     messages,
     locate,
+    togglePause,
+    toggleBotPin,
+    pinnedBots = '',
   }) {
     const [query, search] = React.useState(''),
       [selected, pick] = React.useState(0)
     const ref = React.useRef(null)
+    const isCurrentPinned = bot && pinnedBots.split(',').includes(bot.id)
     const options = [
       ...panels.map((p) => ({ id: p.id, title: p.label, icon: p.icon, group: '页面', run: () => go(p.id) })),
       ...(bot
         ? [
             { id: 'new', title: '新建任务', icon: 'Plus', group: '操作', run: () => go('tasks', true) },
+            ...(togglePause
+              ? [
+                  {
+                    id: 'toggle-pause',
+                    title: (bot.paused ? '恢复 ' : '暂停 ') + bot.name,
+                    icon: bot.paused ? 'Play' : 'Pause',
+                    group: '操作',
+                    run: () => togglePause(bot),
+                  },
+                ]
+              : []),
+            ...(toggleBotPin
+              ? [
+                  {
+                    id: 'toggle-pin-bot',
+                    title: (isCurrentPinned ? '取消置顶 ' : '置顶 ') + bot.name,
+                    icon: isCurrentPinned ? 'PinOff' : 'Pin',
+                    group: '操作',
+                    run: () => toggleBotPin({ ...bot, pinned: isCurrentPinned }),
+                  },
+                ]
+              : []),
             {
               id: 'settings',
               title: 'Bot 设置',

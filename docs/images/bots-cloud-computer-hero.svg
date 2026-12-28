@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 448" width="100%" height="100%" role="img" aria-labelledby="hero-title hero-desc" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+  <title id="hero-title">7×24 常驻云端的 Qoder Bot AI 团队 × 专属云电脑与长期记忆</title>
+  <desc id="hero-desc">上方展示 Qoder Cloud Agents 常驻 Bot 团队（默认 Auto 智能选模、共享云电脑 slot_id 虚拟桌面隔离、独立 MemoryStore 长期记忆与 7×24 定时巡检），下方展示本机 DeepSeek Harness 四个零侵入协同入口。</desc>
+
+  <defs>
+    <marker id="hero-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 2 1.5 L 8 5 L 2 8.5" fill="none" stroke="#D98A4E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="hero-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 2 1.5 L 8 5 L 2 8.5" fill="none" stroke="#3B71CA" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+
+    <g id="hero-icon-bot" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="-13" y="-8" width="26" height="19" rx="4"/>
+      <line x1="0" y1="-14" x2="0" y2="-8"/>
+      <circle cx="0" cy="-15" r="1.5"/>
+      <circle cx="-5" cy="0" r="1.6"/>
+      <circle cx="5" cy="0" r="1.6"/>
+      <line x1="-4.5" y1="6" x2="4.5" y2="6"/>
+    </g>
+
+    <g id="hero-icon-server" stroke-width="1.4" fill="none" stroke-linejoin="round">
+      <polygon points="-18,-6 -10,-14 18,-14 10,-6"/>
+      <rect x="-18" y="-6" width="28" height="10"/>
+      <polyline points="10,-6 18,-14 18,-4 10,4"/>
+      <line x1="-13" y1="-1" x2="-4" y2="-1"/>
+      <rect x="-18" y="4" width="28" height="10"/>
+      <polyline points="10,4 18,-4 18,6 10,14"/>
+      <line x1="-13" y1="9" x2="-4" y2="9"/>
+    </g>
+
+    <g id="hero-icon-bucket" stroke-width="1.5" fill="none">
+      <ellipse cx="0" cy="-10" rx="13" ry="4.2"/>
+      <path d="M -13 -10 V 8 C -13 10.3 -7.2 12.2 0 12.2 C 7.2 12.2 13 10.3 13 8 V -10"/>
+      <path d="M -13 -1 C -13 1.3 -7.2 3.2 0 3.2 C 7.2 3.2 13 1.3 13 -1"/>
+    </g>
+
+    <g id="hero-icon-tree" stroke-width="1.5" fill="none">
+      <rect x="-8" y="-14" width="16" height="7" rx="1.5"/>
+      <line x1="0" y1="-7" x2="0" y2="-1"/>
+      <line x1="-12" y1="-1" x2="12" y2="-1"/>
+      <line x1="-12" y1="-1" x2="-12" y2="4"/>
+      <line x1="0" y1="-1" x2="0" y2="4"/>
+      <line x1="12" y1="-1" x2="12" y2="4"/>
+      <rect x="-16" y="4" width="8" height="7" rx="1.2"/>
+      <rect x="-4" y="4" width="8" height="7" rx="1.2"/>
+      <rect x="8" y="4" width="8" height="7" rx="1.2"/>
+    </g>
+
+    <clipPath id="hero-clip-1"><rect x="44" y="64" width="328" height="94" rx="8"/></clipPath>
+    <clipPath id="hero-clip-2"><rect x="396" y="64" width="328" height="94" rx="8"/></clipPath>
+    <clipPath id="hero-clip-3"><rect x="748" y="64" width="328" height="94" rx="8"/></clipPath>
+  </defs>
+
+  <rect width="1120" height="448" fill="#FFFFFF"/>
+
+  <!-- ==================== TOP ZONE: ALWAYS-ON CLOUD BOT TEAM ==================== -->
+  <rect x="20" y="20" width="1080" height="158" rx="14" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,5"/>
+  <text x="44" y="48" font-size="16" font-weight="600" fill="#1F2937">7×24 常驻云端 AI 团队 · Qoder Cloud Agents</text>
+  <text x="1076" y="48" font-size="13.5" fill="#6B7280" text-anchor="end">合盖关机持续运行 · 默认 Auto 智能选模 · 按角色隔离桌面与记忆</text>
+
+  <!-- Card 1 -->
+  <g clip-path="url(#hero-clip-1)">
+    <rect x="44" y="64" width="328" height="94" rx="8" fill="#FDF6EE"/>
+    <rect x="44" y="64" width="328" height="3.5" fill="#D98A4E"/>
+  </g>
+  <use href="#hero-icon-bot" x="80" y="112" stroke="#D98A4E"/>
+  <text x="110" y="102" font-size="15.5" font-weight="600" fill="#1F2937">专家分工与跨 Bot 协同</text>
+  <text x="110" y="125" font-size="12.8" fill="#6B7280">8 大内置模板 · Coordinator + Advisor</text>
+  <text x="110" y="144" font-size="12.5" fill="#6B7280">默认 Auto 路由 · delegate_to_bot 转交</text>
+
+  <!-- Card 2 -->
+  <g clip-path="url(#hero-clip-2)">
+    <rect x="396" y="64" width="328" height="94" rx="8" fill="#F0FDFA"/>
+    <rect x="396" y="64" width="328" height="3.5" fill="#0D9488"/>
+  </g>
+  <use href="#hero-icon-server" x="434" y="112" stroke="#0D9488"/>
+  <text x="466" y="102" font-size="15.5" font-weight="600" fill="#1F2937">专属持久化共享云电脑</text>
+  <text x="466" y="125" font-size="12.8" fill="#0F766E">runtime_mode: shared · slot_id 槽位隔离</text>
+  <text x="466" y="144" font-size="12.5" fill="#6B7280">Cloud Chrome 实时截图 · 外部人工接管</text>
+
+  <!-- Card 3 -->
+  <g clip-path="url(#hero-clip-3)">
+    <rect x="748" y="64" width="328" height="94" rx="8" fill="#F0FDFA"/>
+    <rect x="748" y="64" width="328" height="3.5" fill="#0D9488"/>
+  </g>
+  <use href="#hero-icon-bucket" x="784" y="112" stroke="#0D9488"/>
+  <text x="814" y="102" font-size="15.5" font-weight="600" fill="#1F2937">长期记忆与 7×24 定时跟进</text>
+  <text x="814" y="125" font-size="12.8" fill="#0F766E">每 Bot 独立 MemoryStore · CoW Dream</text>
+  <text x="814" y="144" font-size="12.5" fill="#6B7280">五段 POSIX Cron 巡检 · 离线收件箱</text>
+
+  <!-- ==================== MIDDLE SIGNALS ==================== -->
+  <line x1="336" y1="222" x2="336" y2="184" stroke="#3B71CA" stroke-width="1.6" marker-end="url(#hero-arr-blue)"/>
+  <text x="350" y="208" font-size="13.8" font-weight="500" fill="#1F2937">① 交代目标、上传附件、审批决策或按名委派（HTTPS 出向）</text>
+
+  <line x1="744" y1="184" x2="744" y2="222" stroke="#D98A4E" stroke-width="1.6" marker-end="url(#hero-arr-amber)"/>
+  <text x="758" y="208" font-size="13.8" font-weight="500" fill="#1F2937">② SSE + REST 双通道回传进展、截图产物与巡检报告</text>
+
+  <!-- ==================== BOTTOM ZONE: DSH 4 NON-INTRUSIVE ENTRIES ==================== -->
+  <rect x="20" y="230" width="1080" height="198" rx="14" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,5"/>
+
+  <rect x="44" y="246" width="1032" height="166" rx="10" fill="#FFFFFF" stroke="#3B71CA" stroke-width="1.5"/>
+  <text x="66" y="273" font-size="16" font-weight="600" fill="#1F2937">本机 DeepSeek Harness · 四入口零侵入协同</text>
+  <text x="1054" y="273" font-size="13.5" fill="#6B7280" text-anchor="end">不污染普通工作区会话列表 · 不在常规输入框注入开关</text>
+
+  <rect x="64" y="286" width="992" height="28" rx="4" fill="#F2F7FD"/>
+  <text x="560" y="305" font-size="13.2" font-weight="500" fill="#1F2937" text-anchor="middle">人机治理边界：Needs Approval 敏感操作门禁（Bash / Write / Edit） · Bot 级一键暂停与恢复 · 本机鉴权文件流代理</text>
+
+  <!-- 4 Columns -->
+  <use href="#hero-icon-bot" x="176" y="340" stroke="#3B71CA"/>
+  <text x="176" y="372" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">独立一级应用 Bots</text>
+  <text x="176" y="393" font-size="12.8" fill="#6B7280" text-anchor="middle">对话 · 云电脑 · 记忆 · 巡检 · 收件箱</text>
+
+  <use href="#hero-icon-tree" x="432" y="342" stroke="#3B71CA"/>
+  <text x="432" y="372" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">按名委派 ask_qoder_bot</text>
+  <text x="432" y="393" font-size="12.8" fill="#6B7280" text-anchor="middle">本地对话直接点名云端专家或 Team</text>
+
+  <use href="#hero-icon-tree" x="688" y="342" stroke="#D98A4E"/>
+  <text x="688" y="372" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">子代理 subagent_qoder_bots</text>
+  <text x="688" y="393" font-size="12.8" fill="#6B7280" text-anchor="middle">@bot 前缀并行分发多角色协同</text>
+
+  <use href="#hero-icon-server" x="944" y="340" stroke="#3B71CA"/>
+  <text x="944" y="372" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">斜杠命令 /qoder-bot</text>
+  <text x="944" y="393" font-size="12.8" fill="#6B7280" text-anchor="middle">环境 · 暂停恢复 · Dream · 离线报告</text>
+</svg>

@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 624" width="100%" height="100%" role="img" aria-labelledby="arch-title arch-desc" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+  <title id="arch-title">dsh-qoder-bots 三层系统拓扑与持久化共享云电脑架构</title>
+  <desc id="arch-desc">展示上方 Qoder Cloud Agents Managed API 云端控制面与三大持久资源池（Agents/Teams、shared 云电脑 slot_id 桌面槽位、MemoryStore/Dreams/Deployments），中间 HTTPS 与双通道事件流桥接，以及下方本机单进程 DeepSeek Harness 宿主的编排层与四个使用入口。</desc>
+
+  <defs>
+    <marker id="arch-arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 2 1.5 L 8 5 L 2 8.5" fill="none" stroke="#D98A4E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arch-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 2 1.5 L 8 5 L 2 8.5" fill="none" stroke="#3B71CA" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arch-arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 2 1.5 L 8 5 L 2 8.5" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+
+    <g id="arch-icon-tree" stroke-width="1.5" fill="none">
+      <rect x="-8" y="-14" width="16" height="7" rx="1.5"/>
+      <line x1="0" y1="-7" x2="0" y2="-1"/>
+      <line x1="-12" y1="-1" x2="12" y2="-1"/>
+      <line x1="-12" y1="-1" x2="-12" y2="4"/>
+      <line x1="0" y1="-1" x2="0" y2="4"/>
+      <line x1="12" y1="-1" x2="12" y2="4"/>
+      <rect x="-16" y="4" width="8" height="7" rx="1.2"/>
+      <rect x="-4" y="4" width="8" height="7" rx="1.2"/>
+      <rect x="8" y="4" width="8" height="7" rx="1.2"/>
+    </g>
+
+    <g id="arch-icon-server" stroke-width="1.4" fill="none" stroke-linejoin="round">
+      <polygon points="-18,-6 -10,-14 18,-14 10,-6"/>
+      <rect x="-18" y="-6" width="28" height="10"/>
+      <polyline points="10,-6 18,-14 18,-4 10,4"/>
+      <line x1="-13" y1="-1" x2="-4" y2="-1"/>
+      <rect x="-18" y="4" width="28" height="10"/>
+      <polyline points="10,4 18,-4 18,6 10,14"/>
+      <line x1="-13" y1="9" x2="-4" y2="9"/>
+    </g>
+
+    <g id="arch-icon-bucket" stroke-width="1.5" fill="none">
+      <ellipse cx="0" cy="-10" rx="13" ry="4.2"/>
+      <path d="M -13 -10 V 8 C -13 10.3 -7.2 12.2 0 12.2 C 7.2 12.2 13 10.3 13 8 V -10"/>
+      <path d="M -13 -1 C -13 1.3 -7.2 3.2 0 3.2 C 7.2 3.2 13 1.3 13 -1"/>
+    </g>
+
+    <clipPath id="arch-clip-c1"><rect x="44" y="130" width="328" height="104" rx="8"/></clipPath>
+    <clipPath id="arch-clip-c2"><rect x="396" y="130" width="328" height="104" rx="8"/></clipPath>
+    <clipPath id="arch-clip-c3"><rect x="748" y="130" width="328" height="104" rx="8"/></clipPath>
+    <clipPath id="arch-clip-hub"><rect x="44" y="344" width="1032" height="84" rx="8"/></clipPath>
+    <clipPath id="arch-clip-e1"><rect x="44" y="462" width="243" height="116" rx="8"/></clipPath>
+    <clipPath id="arch-clip-e2"><rect x="307" y="462" width="243" height="116" rx="8"/></clipPath>
+    <clipPath id="arch-clip-e3"><rect x="570" y="462" width="243" height="116" rx="8"/></clipPath>
+    <clipPath id="arch-clip-e4"><rect x="833" y="462" width="243" height="116" rx="8"/></clipPath>
+  </defs>
+
+  <rect width="1120" height="624" fill="#FFFFFF"/>
+
+  <!-- ==================== TOP LAYER: QODER CLOUD CONTROL & PERSISTENT RESOURCES ==================== -->
+  <rect x="20" y="20" width="1080" height="232" rx="14" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,5"/>
+
+  <rect x="44" y="36" width="1032" height="66" rx="10" fill="#FDF6EE" stroke="#D98A4E" stroke-width="1.4"/>
+  <use href="#arch-icon-tree" x="284" y="70" stroke="#D98A4E"/>
+  <text x="318" y="64" font-size="16" font-weight="600" fill="#1F2937">Qoder Cloud Agents 云端控制面（/api/v1/cloud）</text>
+  <text x="318" y="86" font-size="13.2" fill="#6B7280">国际站 api.qoder.com / 中国站 api.qoder.com.cn · 实时 /models 目录（默认 Auto） · Files API · Credits 计量</text>
+
+  <!-- Split Connectors -->
+  <line x1="560" y1="102" x2="560" y2="115" stroke="#D98A4E" stroke-width="1.6"/>
+  <path d="M 560 115 H 208 V 126" fill="none" stroke="#D98A4E" stroke-width="1.6" marker-end="url(#arch-arr-amber)"/>
+  <line x1="560" y1="115" x2="560" y2="126" stroke="#0D9488" stroke-width="1.6" marker-end="url(#arch-arr-teal)"/>
+  <path d="M 560 115 H 912 V 126" fill="none" stroke="#0D9488" stroke-width="1.6" marker-end="url(#arch-arr-teal)"/>
+
+  <!-- Cloud Resource 1 -->
+  <g clip-path="url(#arch-clip-c1)">
+    <rect x="44" y="130" width="328" height="104" rx="8" fill="#FDF6EE"/>
+    <rect x="44" y="130" width="328" height="3.5" fill="#D98A4E"/>
+  </g>
+  <text x="208" y="154" font-size="12.5" fill="#B46228" text-anchor="middle">Managed Agents · 角色与工具集</text>
+  <text x="208" y="180" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">常驻 Bot 与 Multi-Bot Team</text>
+  <text x="208" y="201" font-size="12.5" fill="#6B7280" text-anchor="middle">agent_toolset + browser_toolset</text>
+  <text x="208" y="219" font-size="12.5" fill="#6B7280" text-anchor="middle">Coordinator + Advisor · OCC 版本锁</text>
+
+  <!-- Cloud Resource 2 -->
+  <g clip-path="url(#arch-clip-c2)">
+    <rect x="396" y="130" width="328" height="104" rx="8" fill="#F0FDFA"/>
+    <rect x="396" y="130" width="328" height="3.5" fill="#0D9488"/>
+  </g>
+  <rect x="396" y="130" width="328" height="104" rx="8" fill="none" stroke="#0D9488" stroke-width="1.2"/>
+  <text x="560" y="154" font-size="12.5" fill="#0F766E" text-anchor="middle">Environments &amp; Sessions · 执行沙箱</text>
+  <text x="560" y="180" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">共享云电脑（runtime_mode: shared）</text>
+  <text x="560" y="201" font-size="12.5" fill="#6B7280" text-anchor="middle">每 Bot 独立 slot_id 虚拟桌面 · 闲置休眠</text>
+  <text x="560" y="219" font-size="12.5" fill="#6B7280" text-anchor="middle">兼容会话级沙箱与企业 BYOC self_hosted</text>
+
+  <!-- Cloud Resource 3 -->
+  <g clip-path="url(#arch-clip-c3)">
+    <rect x="748" y="130" width="328" height="104" rx="8" fill="#F0FDFA"/>
+    <rect x="748" y="130" width="328" height="3.5" fill="#0D9488"/>
+  </g>
+  <rect x="748" y="130" width="328" height="104" rx="8" fill="none" stroke="#0D9488" stroke-width="1.2"/>
+  <text x="912" y="154" font-size="12.5" fill="#0F766E" text-anchor="middle">MemoryStores · Dreams · Deployments</text>
+  <text x="912" y="180" font-size="15" font-weight="600" fill="#1F2937" text-anchor="middle">长期记忆池、CoW 蒸馏与 7×24 巡检</text>
+  <text x="912" y="201" font-size="12.5" fill="#6B7280" text-anchor="middle">/data/.agent/awareness/ 读写 · 快照秒级回滚</text>
+  <text x="912" y="219" font-size="12.5" fill="#6B7280" text-anchor="middle">五段 POSIX Cron 自动跟进 · Vault 凭据库</text>
+
+  <!-- ==================== INTER-LAYER CONNECTORS ==================== -->
+  <line x1="336" y1="296" x2="336" y2="258" stroke="#3B71CA" stroke-width="1.6" marker-end="url(#arch-arr-blue)"/>
+  <text x="350" y="282" font-size="13.5" font-weight="500" fill="#1F2937">HTTPS 出向请求 + /api/qoder-bots/file 鉴权流代理</text>
+
+  <line x1="744" y1="258" x2="744" y2="296" stroke="#D98A4E" stroke-width="1.6" marker-end="url(#arch-arr-amber)"/>
+  <text x="758" y="282" font-size="13.5" font-weight="500" fill="#1F2937">SSE 实时流 + 2500 ms REST 游标增量对账</text>
+
+  <!-- ==================== HOST ZONE: SINGLE-PROCESS DSH ==================== -->
+  <rect x="20" y="304" width="1080" height="300" rx="14" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,5"/>
+  <text x="44" y="331" font-size="16" font-weight="600" fill="#1F2937">本机单进程 DeepSeek Harness 宿主</text>
+  <text x="1076" y="331" font-size="13.5" fill="#6B7280" text-anchor="end">cordis.patch.yml 声明式叠合 · Web / 桌面端 / CLI 共享</text>
+
+  <!-- Core Orchestrator Hub -->
+  <g clip-path="url(#arch-clip-hub)">
+    <rect x="44" y="344" width="1032" height="84" rx="8" fill="#FDF6EE"/>
+    <rect x="44" y="344" width="1032" height="3.5" fill="#D98A4E"/>
+  </g>
+  <use href="#arch-icon-server" x="92" y="388" stroke="#D98A4E"/>
+  <text x="128" y="376" font-size="15.5" font-weight="600" fill="#1F2937">@qoder-ai/dsh-qoder-bots 核心编排与对账层</text>
+  <text x="128" y="398" font-size="12.8" fill="#4B5563">BotManager（选模 / 记忆锁 / 暂停恢复） · BotWorkspaceRunner（后台流 / 增量缓存） · RoutineManager · DreamManager</text>
+  <text x="128" y="416" font-size="12.5" fill="#6B7280">LiveSessionTracker（跨端审批单次消费 / 实时截图追踪） · 客户端工具回环（manage_bot_routine · delegate_to_bot）</text>
+
+  <!-- Hub to 4 Entries Connectors -->
+  <line x1="165" y1="428" x2="165" y2="458" stroke="#3B71CA" stroke-width="1.5" marker-end="url(#arch-arr-blue)"/>
+  <line x1="428" y1="428" x2="428" y2="458" stroke="#3B71CA" stroke-width="1.5" marker-end="url(#arch-arr-blue)"/>
+  <line x1="691" y1="428" x2="691" y2="458" stroke="#3B71CA" stroke-width="1.5" marker-end="url(#arch-arr-blue)"/>
+  <line x1="954" y1="428" x2="954" y2="458" stroke="#3B71CA" stroke-width="1.5" marker-end="url(#arch-arr-blue)"/>
+
+  <!-- Entry 1 -->
+  <g clip-path="url(#arch-clip-e1)">
+    <rect x="44" y="462" width="243" height="116" rx="8" fill="#F2F7FD"/>
+    <rect x="44" y="462" width="243" height="3.5" fill="#3B71CA"/>
+  </g>
+  <text x="165" y="490" font-size="14.5" font-weight="600" fill="#1F2937" text-anchor="middle">独立一级应用 Bots</text>
+  <text x="165" y="512" font-size="12.3" fill="#4B5563" text-anchor="middle">client.js + /api/qoder-bots/*</text>
+  <text x="165" y="534" font-size="12.2" fill="#6B7280" text-anchor="middle">五面板工作台 · 云电脑并排预览</text>
+  <text x="165" y="553" font-size="12.2" fill="#6B7280" text-anchor="middle">置顶 · 划词引用 · 审批与收件箱</text>
+
+  <!-- Entry 2 -->
+  <g clip-path="url(#arch-clip-e2)">
+    <rect x="307" y="462" width="243" height="116" rx="8" fill="#F2F7FD"/>
+    <rect x="307" y="462" width="243" height="3.5" fill="#3B71CA"/>
+  </g>
+  <text x="428" y="490" font-size="14.5" font-weight="600" fill="#1F2937" text-anchor="middle">ask_qoder_bot 工具</text>
+  <text x="428" y="512" font-size="12.3" fill="#4B5563" text-anchor="middle">挂载于 ctx.tools</text>
+  <text x="428" y="534" font-size="12.2" fill="#6B7280" text-anchor="middle">普通会话按名点将专家或 Team</text>
+  <text x="428" y="553" font-size="12.2" fill="#6B7280" text-anchor="middle">自动挂载当前 Git 仓库与记忆库</text>
+
+  <!-- Entry 3 -->
+  <g clip-path="url(#arch-clip-e3)">
+    <rect x="570" y="462" width="243" height="116" rx="8" fill="#F2F7FD"/>
+    <rect x="570" y="462" width="243" height="3.5" fill="#3B71CA"/>
+  </g>
+  <text x="691" y="490" font-size="14.5" font-weight="600" fill="#1F2937" text-anchor="middle">subagent_qoder_bots</text>
+  <text x="691" y="512" font-size="12.3" fill="#4B5563" text-anchor="middle">挂载于 ctx.subagents</text>
+  <text x="691" y="534" font-size="12.2" fill="#6B7280" text-anchor="middle">支持 @bot / @模板 前缀路由</text>
+  <text x="691" y="553" font-size="12.2" fill="#6B7280" text-anchor="middle">多子任务并行异步分发与汇总</text>
+
+  <!-- Entry 4 -->
+  <g clip-path="url(#arch-clip-e4)">
+    <rect x="833" y="462" width="243" height="116" rx="8" fill="#F2F7FD"/>
+    <rect x="833" y="462" width="243" height="3.5" fill="#3B71CA"/>
+  </g>
+  <text x="954" y="490" font-size="14.5" font-weight="600" fill="#1F2937" text-anchor="middle">/qoder-bot 与本地绑定</text>
+  <text x="954" y="512" font-size="12.3" fill="#4B5563" text-anchor="middle">ctx.commands · systemPrompt</text>
+  <text x="954" y="534" font-size="12.2" fill="#6B7280" text-anchor="middle">全生命周期 CLI 管理 · Dream 回滚</text>
+  <text x="954" y="553" font-size="12.2" fill="#6B7280" text-anchor="middle">openLocalBot 注入云端记忆至本机</text>
+</svg>

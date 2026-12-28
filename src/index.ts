@@ -57,7 +57,16 @@ import {
   splitBotHistory,
   type CustomToolHandler,
 } from './bot-mode.ts'
-import { API_BASE_PATH, BROWSER_TOOLSET, MANAGE_BOT_ROUTINE_TOOL } from './bot-constants.ts'
+import {
+  API_BASE_PATH,
+  BROWSER_TOOLSET,
+  DELEGATE_TO_BOT_TOOL,
+  MANAGE_BOT_ROUTINE_TOOL,
+} from './bot-constants.ts'
+import {
+  DELEGATE_TO_BOT_CUSTOM_TOOL,
+  handleDelegateToBotToolCall,
+} from './bot-handoff.ts'
 import { ASK_BOT_TOOL_NAME, createAskQoderBotTool } from './bot-tool.ts'
 import {
   BotWorkspaceRunner,
@@ -99,6 +108,8 @@ export {
   BotWorkspaceRunner,
   COMMAND_NAME,
   DEFAULT_BOT_MODEL,
+  DELEGATE_TO_BOT_CUSTOM_TOOL,
+  DELEGATE_TO_BOT_TOOL,
   DreamManager,
   LiveSessionTracker,
   MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
@@ -114,6 +125,7 @@ export {
   extractPatToken,
   findBotTemplate,
   formatBotModel,
+  handleDelegateToBotToolCall,
   httpsRemote,
   parseAdoptSessionDirective,
   parseLeadingBotDirective,
@@ -158,7 +170,7 @@ export interface Config {
   defaultBotName?: string
   /** Default built-in template slug when provisioning the initial bot (default `general-coder`). */
   defaultTemplate?: string
-  /** Cloud model ID for newly created bots (unset: pick an available model from `/models`, preferring `ultimate` then `auto`). */
+  /** Cloud model ID for newly created bots (unset: pick an available model from `/models`, preferring `auto` per Qoder Bot's official Auto routing default). */
   model?: string
   /** Automatically create & mount a persistent `MemoryStore` for every managed bot (default `true`). */
   autoMemory?: boolean
@@ -581,7 +593,12 @@ export function apply(ctx: Context, config: Config): void {
     customToolHandler: async (call, sig) => {
       const c = await client()
       if (typeof c === 'string') return { text: c, isError: true }
-      return routines.handleCustomToolCall(c, call, process.cwd(), sig)
+      return (await routines.handleCustomToolCall(c, call, process.cwd(), sig))
+        ?? (await handleDelegateToBotToolCall(c, call, {
+          manager,
+          tracker,
+          toolConfirmation: resolved.toolConfirmation,
+        }, sig))
     },
   })
   const api = createBotApiHandlers({

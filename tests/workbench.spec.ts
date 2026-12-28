@@ -14,6 +14,11 @@ import {
 } from '../src/index.ts'
 import { renderMarkdown } from '../src/ui/markdown.js'
 import {
+  archiveBotWarningText,
+  botItems,
+  formatQuoteText,
+} from '../src/ui/workbench.js'
+import {
   connectionLabel,
   connectionTone,
   extractPatToken,
@@ -714,4 +719,225 @@ test('patConsoleUrl follows region and extractPatToken normalizes raw, quoted, B
   assert.equal(isPatToken('pt-abc123456789-'), true)
   assert.equal(isPatToken('my-unrelated-clipboard-secret'), false)
   assert.equal(isPatToken('dGVzdA=='), false)
+})
+
+test('Qoder Bot alignment: /dashboard models, pause/resume lifecycle, delegate_to_bot cross-Bot handoff, pin sorting, selection quoting & release warnings', async (t) => {
+  let turn = 0
+  const mock = await startMockQoder({
+    environments: [{ id: 'env_shared', name: '共享云电脑', config: { type: 'cloud', runtime_mode: 'shared' } }],
+    models: [
+      { id: 'auto', display_name: 'Auto', is_enabled: true, is_default: true },
+      { id: 'ultimate', display_name: 'Ultimate', is_enabled: true },
+      { id: 'disabled-legacy', display_name: 'Legacy', is_enabled: false },
+    ],
+    stream: async (s) => {
+      turn += 1
+      if (turn === 1) {
+        // Primary Bot calls `delegate_to_bot` to hand off checklist verification to `code-reviewer`
+        const callId = s.emit({
+          type: 'agent.custom_tool_use',
+          name: 'delegate_to_bot',
+          input: {
+            target_bot: 'code-reviewer',
+            task: '核对发布清单中的并发锁与回滚步骤',
+            title: '核对发布检查清单',
+          },
+        })
+        s.emit({ type: 'session.status_idle', stop_reason: { type: 'requires_action', event_ids: [callId] } })
+        const toolResult = await s.waitFor('user.custom_tool_result')
+        assert.equal(toolResult.is_error, false)
+        const payload = JSON.parse(toolResult.content[0].text)
+        assert.equal(payload.ok, true)
+        assert.equal(payload.target_bot_name, 'dsh-bot-reviewer')
+        s.emit({
+          type: 'agent.message',
+          content: [{ type: 'text', text: `已完成清单初稿并转交 ${payload.target_bot_name} 核对：${payload.response}` }],
+        })
+        s.emit({ type: 'session.status_idle', stop_reason: { type: 'end_turn' } })
+      } else {
+        // Receiving Bot (`dsh-bot-reviewer`) runs inside its own isolated task session
+        s.emit({
+          type: 'agent.message',
+          content: [{ type: 'text', text: '审查通过：并发锁与回滚路径完整。' }],
+        })
+        s.emit({ type: 'session.status_idle', stop_reason: { type: 'end_turn' } })
+      }
+    },
+  })
+  t.after(mock.close)
+
+  const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
+  let saved: Record<string, string | undefined> = {}
+  const persist = async (sel: Record<string, string | undefined>) => {
+    saved = { ...saved, ...sel }
+    return true
+  }
+  const manager = new BotManager({
+    configured: () => saved,
+    defaultBotName: 'dsh-bot-coder',
+    defaultTemplateId: 'general-coder',
+    autoMemory: true,
+    entryId: 'qoder-bots',
+    persist,
+  })
+  const tracker = new LiveSessionTracker()
+  const routines = new RoutineManager({
+    manager,
+    repositoryMode: 'none',
+    gitToken: async () => undefined,
+    gitTokenEnv: 'QODER_GIT_TOKEN',
+    environmentVariables: {},
+  })
+  const workspace = new (await import('../src/index.ts')).BotWorkspaceRunner({
+    client: async () => client,
+    manager,
+    tracker,
+    toolConfirmation: 'allow',
+    customToolHandler: async (call, sig) =>
+      (await routines.handleCustomToolCall(client, call, process.cwd(), sig))
+      ?? (await (await import('../src/index.ts')).handleDelegateToBotToolCall(client, call, {
+        manager,
+        tracker,
+        toolConfirmation: 'allow',
+      }, sig)),
+  })
+  const api = createBotApiHandlers({
+    manager,
+    client: async () => client,
+    baseURL: mock.baseURL,
+    persist,
+    cwd: () => process.cwd(),
+    tracker,
+    workspace,
+    dreams: new DreamManager(manager),
+    routines,
+  })
+  const act = async (action: string, params: Record<string, unknown> = {}) =>
+    (await (
+      await api.handleAction(
+        new Request('http://localhost/api/qoder-bots/action', {
+          method: 'POST',
+          body: JSON.stringify({ action, ...params }),
+        }),
+      )
+    ).json()) as any
+
+  // 1. Create Bot defaults to `auto` and `/dashboard` returns enabled models only
+  const createdRes = await act('createBot', { name: '资料助手', templateId: 'general-coder' })
+  assert.equal(createdRes.ok, true)
+  assert.equal(createdRes.bot.model, 'auto')
+
+  const dashJson = (await (await api.handleDashboard(new Request('http://localhost/api/qoder-bots/dashboard'))).json()) as any
+  assert.deepEqual(
+    dashJson.models.map((m: { id: string }) => m.id),
+    ['auto', 'ultimate'],
+  )
+
+  // 2. Cross-Bot handoff (`delegate_to_bot`) auto-provisions `dsh-bot-reviewer`, runs in an isolated task session, and enriches step link metadata
+  const sendRes = await act('sendBotMessage', {
+    botId: createdRes.bot.id,
+    text: '整理发布清单并转交 @code-reviewer 核对',
+  })
+  assert.equal(sendRes.ok, true)
+  for (let i = 0; i < 60 && workspace.isRunning(sendRes.remoteSessionId); i++) {
+    await new Promise((r) => setTimeout(r, 25))
+  }
+  const compJson = (await (
+    await api.handleComputerStatus(
+      new Request(`http://localhost/api/qoder-bots/computer?botId=${encodeURIComponent(createdRes.bot.id)}`),
+    )
+  ).json()) as any
+  const asstMsg = compJson.messages.find((m: any) => m.role === 'assistant')
+  assert.ok(asstMsg.text.includes('审查通过：并发锁与回滚路径完整'))
+  const handoffStep = asstMsg.steps.find((s: any) => s.kind === 'handoff')
+  assert.ok(handoffStep, 'expected enriched handoff step')
+  assert.equal(handoffStep.title, '已转给 dsh-bot-reviewer')
+  assert.ok(handoffStep.handoffTargetBot.startsWith('agent_'))
+  assert.ok(handoffStep.handoffSessionId && handoffStep.handoffSessionId !== sendRes.remoteSessionId)
+
+  // Receiving Bot's task list contains the handed-off task without overwriting its primarySessionId
+  const reviewerBot = (await manager.listBots(client)).find((b) => b.name === 'dsh-bot-reviewer')!
+  assert.equal(reviewerBot.primarySessionId, undefined)
+  const reviewerTasks = await act('listTasks', { botId: reviewerBot.id })
+  assert.equal(reviewerTasks.tasks.some((tk: any) => tk.id === handoffStep.handoffSessionId), true)
+
+  // 3. Bot pause / resume pauses active 24/7 routines, blocks new sends while preserving history, and restores active routines on resume
+  const activeRoutine = await act('createRoutine', {
+    botId: createdRes.bot.id,
+    name: '每日晨检',
+    cronExpression: '0 9 * * 1-5',
+    taskPrompt: '检查告警',
+  })
+  const manuallyPausedRoutine = await act('createRoutine', {
+    botId: createdRes.bot.id,
+    name: '手动暂停巡检',
+    cronExpression: '0 18 * * 1-5',
+    taskPrompt: '晚报',
+  })
+  await act('controlRoutine', { deploymentId: manuallyPausedRoutine.deployment.id, op: 'pause' })
+
+  const pausedRes = await act('pauseBot', { botId: createdRes.bot.id })
+  assert.equal(pausedRes.ok, true)
+  assert.equal(pausedRes.bot.paused, true)
+  assert.deepEqual(pausedRes.pausedRoutineIds, [activeRoutine.deployment.id])
+  assert.equal(connectionLabel({ configured: true }, pausedRes.bot, {}), '已暂停')
+  assert.equal(connectionTone({ configured: true }, {}, 'idle', '', true, pausedRes.bot), 'paused')
+  assert.equal(rosterSummary(pausedRes.bot, [], {}, '空闲').paused, true)
+
+  const blockedSend = await act('sendBotMessage', { botId: createdRes.bot.id, text: '暂停期间误发' })
+  assert.equal(blockedSend.ok, false)
+  assert.match(blockedSend.error, /已暂停/)
+
+  const resumedRes = await act('resumeBot', { botId: createdRes.bot.id })
+  assert.equal(resumedRes.ok, true)
+  assert.equal(Boolean(resumedRes.bot.paused), false)
+  assert.deepEqual(resumedRes.resumedRoutineIds, [activeRoutine.deployment.id])
+  // Routine that was already manually paused before `pauseBot` stays paused!
+  const afterRoutines = await routines.listRoutines(client, createdRes.bot.id)
+  assert.equal(afterRoutines.find((d) => d.id === activeRoutine.deployment.id)?.status, 'active')
+  assert.equal(afterRoutines.find((d) => d.id === manuallyPausedRoutine.deployment.id)?.status, 'paused')
+
+  // 4. UI pure helpers: botItems pinning, selection-first quoting & last-bot cloud computer release warnings
+  const sorted = botItems(
+    [
+      { id: 'b1', name: 'Alpha' },
+      { id: 'b2', name: 'Beta' },
+      { id: 'b3', name: 'Gamma' },
+    ],
+    'b3',
+  )
+  assert.deepEqual(sorted.map((b: any) => [b.id, b.pinned]), [
+    ['b3', true],
+    ['b1', false],
+    ['b2', false],
+  ])
+
+  assert.equal(formatQuoteText('  仅引用划词选中的第二段结论  ', '整篇长回复全文'), '「仅引用划词选中的第二段结论」')
+  assert.equal(formatQuoteText('   ', '无选区时回退原回复'), '「无选区时回退原回复」')
+
+  const multiWarn = archiveBotWarningText(
+    { id: 'b1' },
+    [{ id: 'b1' }, { id: 'b2' }],
+    [{ id: 'env_shared', config: { type: 'cloud', runtime_mode: 'shared' } }],
+    'env_shared',
+  )
+  assert.ok(!multiWarn.includes('最后一个托管 Bot'))
+
+  const lastManagedWarn = archiveBotWarningText(
+    { id: 'b1' },
+    [{ id: 'b1' }],
+    [{ id: 'env_shared', config: { type: 'cloud', runtime_mode: 'shared' } }],
+    'env_shared',
+  )
+  assert.ok(lastManagedWarn.includes('最后一个托管 Bot'))
+  assert.ok(lastManagedWarn.includes('30 天'))
+
+  const lastByocWarn = archiveBotWarningText(
+    { id: 'b1' },
+    [{ id: 'b1' }],
+    [{ id: 'env_byoc', config: { type: 'self_hosted' } }],
+    'env_byoc',
+  )
+  assert.ok(lastByocWarn.includes('自托管（BYOC）'))
+  assert.ok(lastByocWarn.includes('不会自动释放'))
 })

@@ -1,5 +1,5 @@
 import { apiAction } from './api.js'
-import { availableName } from './workbench.js'
+import { archiveBotWarningText, availableName } from './workbench.js'
 import { confirmAction } from './confirm.js'
 import { templateLabel, botIcon } from './controls.jsx'
 
@@ -96,13 +96,16 @@ export function botDialogs(React, { Icon, Action, Dialog, Notice }) {
             await apiAction('createTeam', {
               name,
               description: form.description.trim() || undefined,
+              ...(form.model.trim() ? { model: form.model.trim() } : {}),
               members,
             })
           ).team
         } else {
+          const { model: rawModel, ...restForm } = form
           next = (
             await apiAction('createBot', {
-              ...form,
+              ...restForm,
+              ...(rawModel.trim() ? { model: rawModel.trim() } : {}),
               name,
               description: form.description.trim() || undefined,
               templateId: tpl,
@@ -126,7 +129,12 @@ export function botDialogs(React, { Icon, Action, Dialog, Notice }) {
           reset ? '重置主任务？' : '归档 ' + original.name + '？',
           reset
             ? '当前主会话将被归档，未保存的工作可能丢失；独立任务和长期记忆不受影响。重置后新开启的主任务将按实际运行消耗 Qoder Credits。'
-            : '归档后此 Bot 将从工作台列表移除，关联的云端资源停止继续派发新任务。请先检查关联的定时任务。',
+            : archiveBotWarningText(
+                original,
+                dash.bots,
+                dash.environments,
+                dash.activeSelection?.environmentId,
+              ),
           reset ? '重置主任务' : '归档 Bot',
         ))
       )
@@ -194,15 +202,46 @@ export function botDialogs(React, { Icon, Action, Dialog, Notice }) {
                     placeholder={editing ? '输入名称' : '留空使用 ' + suggested}
                   />
                 </label>
-                {editing && (
+                {dash.models?.length > 0 ? (
                   <label>
-                    模型 ID
-                    <input
+                    模型
+                    <select
+                      data-testid="qoder-bot-model-select"
                       value={form.model}
                       onChange={(e) => change('model', e.target.value)}
-                      placeholder="使用默认模型"
-                    />
+                    >
+                      {!editing && <option value="">Auto（按任务自动路由，推荐）</option>}
+                      {editing &&
+                        form.model &&
+                        form.model !== 'auto' &&
+                        !dash.models.some((m) => m.id === form.model) && (
+                          <option value={form.model}>{form.model}（当前）</option>
+                        )}
+                      {editing && !dash.models.some((m) => m.id === 'auto') && (
+                        <option value="auto">Auto（按任务自动路由）</option>
+                      )}
+                      {dash.models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.display_name && m.display_name !== m.id
+                            ? m.display_name + ' (' + m.id + ')'
+                            : m.id === 'auto'
+                              ? 'Auto（按任务自动路由）'
+                              : m.id}
+                        </option>
+                      ))}
+                    </select>
                   </label>
+                ) : (
+                  editing && (
+                    <label>
+                      模型 ID
+                      <input
+                        value={form.model}
+                        onChange={(e) => change('model', e.target.value)}
+                        placeholder="默认 Auto（自动选模）"
+                      />
+                    </label>
+                  )
                 )}
               </div>
               {duplicate && <Notice error>名称已被使用，请换一个名称或打开现有 Bot。</Notice>}

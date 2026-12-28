@@ -54,6 +54,7 @@ const USAGE = [
   '  /qoder-bot create <template> [name]                create a new bot + persistent Memory Store',
   '  /qoder-bot team create <name> <bot1,bot2,...>      create a Multi-Bot Team Coordinator (+ Advisor)',
   '  /qoder-bot use <id|name>                           switch active bot or team (saved to profile)',
+  '  /qoder-bot pause|resume [bot]                      pause a bot (stops active runs & routines) or resume it',
   '  /qoder-bot memory [bot] [path]                     list memory entries or read a memory file',
   '  /qoder-bot memory write <path> "<markdown>"        create or update a memory note on the active bot',
   '  /qoder-bot memory delete <path|mem_id>             delete a memory note on the active bot',
@@ -108,7 +109,7 @@ export function qoderBotCommand(deps: BotCommandDeps): CommandDefinition {
   return {
     name: COMMAND_NAME,
     description: 'Manage Qoder Cloud Bots, Multi-Bot Teams, Memory Stores, Dreams, 24/7 Routines, and Offline Inbox',
-    input: { hint: '[list|templates|create|team|use|memory|dream|routine|runs|env|reset]' },
+    input: { hint: '[list|templates|create|team|use|pause|resume|memory|dream|routine|runs|env|reset]' },
     handler: async ({ rawInput, signal }): Promise<CommandResult> => {
       const tokens = splitCommandArgs(rawInput.trim())
       const sub = tokens[0] ?? 'status'
@@ -133,6 +134,11 @@ export function qoderBotCommand(deps: BotCommandDeps): CommandDefinition {
           case 'select':
           case 'switch':
             return await useBotCmd(deps, rest.join(' '), signal)
+          case 'pause':
+            return await setPausedCmd(deps, rest.join(' '), true, signal)
+          case 'resume':
+          case 'unpause':
+            return await setPausedCmd(deps, rest.join(' '), false, signal)
           case 'memory':
           case 'mem':
             return await memoryCmd(deps, rest, signal)
@@ -199,7 +205,7 @@ async function showStatus(deps: BotCommandDeps, signal: AbortSignal): Promise<Co
       ? `Active Bot: auto (uses "${deps.defaultBotName}" or prompts on first run; ${bots.filter(b => b.isManagedBot).length} managed bot(s) on account)`
       : bot === undefined
         ? `Active Bot: ${botId} (not found on platform)`
-        : `Active Bot: ${bot.avatar} ${bot.name} (${bot.id})${bot.isTeam ? ' [team]' : ''} · model ${bot.model}${bot.memoryStoreId ? ` · memory ${bot.memoryStoreId}` : ' · no memory store'}`)
+        : `Active Bot: ${bot.avatar} ${bot.name} (${bot.id})${bot.isTeam ? ' [team]' : ''}${bot.paused ? ' [paused]' : ''} · model ${bot.model}${bot.memoryStoreId ? ` · memory ${bot.memoryStoreId}` : ' · no memory store'}`)
     const activeRoutines = routines.filter(r => r.status === 'active').length
     lines.push(`24/7 Routines: ${activeRoutines} active / ${routines.length} total (inspect with \`/qoder-bot routine\` or \`/qoder-bot runs\`)`)
   }
@@ -235,11 +241,12 @@ async function listBots(deps: BotCommandDeps, signal: AbortSignal): Promise<Comm
   }
   const rows = bots.map((b) => {
     const mark = b.id === activeId ? '*' : ' '
-    const tag = b.isTeam
+    const baseTag = b.isTeam
       ? `[team:${b.teamMemberIds?.length ?? 0}]`
       : b.isManagedBot
         ? '[bot]'
         : '[agent]'
+    const tag = b.paused ? `${baseTag} [paused]` : baseTag
     const mem = b.memoryStoreId !== undefined ? `mem:${b.memoryStoreId}` : 'no-mem'
     const rollback = b.previousMemoryStoreId !== undefined ? ` (rollback:${b.previousMemoryStoreId})` : ''
     return `${mark} ${b.avatar} ${b.name} (${b.id}) ${tag} · model ${b.model} · ${mem}${rollback}`
@@ -251,6 +258,34 @@ async function listBots(deps: BotCommandDeps, signal: AbortSignal): Promise<Comm
       ...rows,
       '',
       'Switch with `/qoder-bot use <id|name>`, create a bot with `/qoder-bot create <template>`, or assemble a team with `/qoder-bot team create <name> <m1,m2>`.',
+    ].join('\n'),
+  }
+}
+
+async function setPausedCmd(
+  deps: BotCommandDeps,
+  target: string,
+  paused: boolean,
+  signal: AbortSignal,
+): Promise<CommandResult> {
+  const client = await clientOrError(deps)
+  const out = await deps.manager.setBotPaused(client, target, paused, undefined, signal)
+  if (paused) {
+    return {
+      kind: 'success',
+      text: [
+        `Paused Qoder Bot: ${out.bot.avatar} ${out.bot.name} (${out.bot.id})`,
+        `  Cancelled active sessions: ${out.cancelledSessionIds.length > 0 ? out.cancelledSessionIds.join(', ') : 'none'}`,
+        `  Paused 24/7 routines: ${out.pausedRoutineIds.length > 0 ? out.pausedRoutineIds.join(', ') : 'none'}`,
+        `  Resume anytime with \`/qoder-bot resume ${out.bot.name}\`.`,
+      ].join('\n'),
+    }
+  }
+  return {
+    kind: 'success',
+    text: [
+      `Resumed Qoder Bot: ${out.bot.avatar} ${out.bot.name} (${out.bot.id})`,
+      `  Restored 24/7 routines: ${out.resumedRoutineIds.length > 0 ? out.resumedRoutineIds.join(', ') : 'none'}`,
     ].join('\n'),
   }
 }

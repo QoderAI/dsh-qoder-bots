@@ -3,7 +3,7 @@ import { encodeFiles } from './output.jsx'
 import { messageInput } from './message-input.jsx'
 import { conversationComponents } from './conversation.jsx'
 import { botIcon } from './controls.jsx'
-import { credits } from './workbench.js'
+import { credits, formatQuoteText } from './workbench.js'
 
 const displayMessage = (text) =>
   text.replace(/\n附件路径 \/mnt\/session\/uploads\/file_[a-z0-9_]+-([^\n/]+)(?=\n|$)/gi, '\n附件 · $1')
@@ -48,9 +48,11 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
       </div>
     )
   }
-  function Message({ msg, bot, openFile, fill, notify }) {
+  function Message({ msg, bot, bots, openFile, openTask, fill, notify }) {
+    const articleRef = React.useRef(null)
     const mine = msg.role === 'user',
       text = mine ? displayMessage(msg.text || '') : msg.text || ''
+    const handoffs = (msg.steps || []).filter((s) => s.kind === 'handoff' && s.handoffTargetBot)
     const copy = async () => {
       try {
         await navigator.clipboard.writeText(text)
@@ -59,8 +61,25 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
         notify('err', '复制失败，请手动选择文字')
       }
     }
+    const quoteOrEdit = () => {
+      if (mine) {
+        fill(text)
+        return
+      }
+      let selectedSnippet = ''
+      const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null
+      const host = articleRef.current
+      if (sel && !sel.isCollapsed && sel.rangeCount > 0 && host) {
+        if (host.contains(sel.anchorNode) && host.contains(sel.focusNode)) {
+          selectedSnippet = sel.toString()
+        }
+      }
+      const formatted = formatQuoteText(selectedSnippet, text)
+      if (formatted) fill(formatted)
+    }
     return (
       <article
+        ref={articleRef}
         data-message-id={msg.id}
         tabIndex={-1}
         data-testid={mine ? 'qoder-msg-user' : 'qoder-msg-assistant'}
@@ -81,6 +100,30 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
               {msg.error}
             </div>
           )}
+          {handoffs.map((h) => {
+            const targetRef = String(h.handoffTargetBot || '').toLowerCase()
+            const targetBot = (bots || []).find(
+              (b) => b.id === h.handoffTargetBot || b.name.toLowerCase() === targetRef,
+            )
+            const targetLabel = targetBot?.name || h.handoffTargetBotName || h.handoffTargetBot
+            return (
+              <div className="qb-file-row" key={h.id} data-testid="qoder-handoff-card">
+                {targetBot ? (
+                  <button
+                    type="button"
+                    onClick={() => openTask(h.handoffSessionId || null, targetBot.id)}
+                  >
+                    <Icon name="AtSign" />
+                    已转给 {targetLabel} · 查看对话
+                  </button>
+                ) : (
+                  <span>
+                    <Icon name="AtSign" /> 已转给 {targetLabel}
+                  </span>
+                )}
+              </div>
+            )
+          })}
           {msg.artifacts?.map((a) => (
             <div className="qb-file-row" key={a.fileId}>
               <button type="button" onClick={() => openFile(a.fileId)}>
@@ -99,7 +142,11 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
             <Action
               icon={mine ? 'Pencil' : 'CornerDownLeft'}
               label={mine ? '再次编辑' : '引用回复'}
-              onClick={() => fill(mine ? text : '「' + text + '」')}
+              onMouseDown={(e) => {
+                // Preserve active DOM text selection inside the message when clicking the quote button.
+                if (!mine) e.preventDefault()
+              }}
+              onClick={quoteOrEdit}
             />
           </div>
         )}
@@ -133,6 +180,8 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
       reloadTasks,
       budget,
       syncedAt,
+      togglePause,
+      pausing,
     } = ctx
     const [text, edit] = useDraft('message.' + scope),
       box = React.useRef(null)
@@ -143,10 +192,11 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
       messages = workspace?.messages || [],
       approvals = workspace?.pendingApprovals || []
     const ended = status === 'terminated' && !!adopted,
-      busy = ['running', 'rescheduling'].includes(status)
+      busy = ['running', 'rescheduling'].includes(status),
+      paused = !!bot?.paused
     const locked = sending || ended
     const canSend =
-      !!workspace?.configured && !locked && !problem && !busy && status !== 'needs_approval' && !!text.trim()
+      !!workspace?.configured && !locked && !paused && !problem && !busy && status !== 'needs_approval' && !!text.trim()
     const fill = React.useCallback(
       (value) => {
         if (locked) return
@@ -157,8 +207,11 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
     )
     // Typing in the composer must not rebuild a long transcript.
     const history = React.useMemo(
-      () => messages.map((m) => <Message key={m.id} msg={m} {...{ bot, openFile, fill, notify }} />),
-      [messages, bot, openFile, fill, notify],
+      () =>
+        messages.map((m) => (
+          <Message key={m.id} msg={m} bots={dash?.bots} {...{ bot, openFile, openTask, fill, notify }} />
+        )),
+      [messages, bot, dash?.bots, openFile, openTask, fill, notify],
     )
 
     function addFiles(incoming) {
@@ -222,7 +275,7 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
             </Action>
           )}
           <span className="qb-permission">
-            {bot.isTeam ? '协作组' : bot.approvalMode === 'gated' ? '敏感操作需审批' : '自动执行'}
+            {paused ? '已暂停' : bot.isTeam ? '协作组' : bot.approvalMode === 'gated' ? '敏感操作需审批' : '自动执行'}
           </span>
           {session && (
             <span
@@ -235,6 +288,17 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
           )}
           {budget > 0 && usage?.total_credits >= Number(budget) && <b role="alert">已达用量提醒值</b>}
         </div>
+        {paused && (
+          <div className="qb-notice" role="status" data-testid="qoder-bot-paused-banner">
+            <Icon name="Pause" />
+            <span>此 Bot 已暂停，历史记录与输入草稿均已保留，自动跟进已停止。</span>
+            {togglePause && (
+              <button type="button" disabled={pausing} onClick={() => togglePause(bot)}>
+                恢复
+              </button>
+            )}
+          </div>
+        )}
         <MessageList key={scope} submitted={submitted} approval={!!approvals.length}>
           {!messages.length &&
             (!workspace || problem ? (
@@ -331,11 +395,13 @@ export function chatPanel(React, { Icon, Action, Blank, RichText, Approval, useD
               </label>
 
               <small>
-                {status === 'needs_approval'
-                  ? '请先处理审批'
-                  : busy
-                    ? '执行结束后可发送'
-                    : 'Shift + Enter 换行'}
+                {paused
+                  ? '恢复 Bot 后可发送'
+                  : status === 'needs_approval'
+                    ? '请先处理审批'
+                    : busy
+                      ? '执行结束后可发送'
+                      : 'Shift + Enter 换行'}
               </small>
               {sending ? (
                 <button disabled>发送中…</button>

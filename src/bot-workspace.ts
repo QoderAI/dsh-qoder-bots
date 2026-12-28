@@ -17,7 +17,7 @@
  * @module dsh-qoder-bots/bot-workspace
  */
 
-import { API_BASE_PATH } from './bot-constants.ts'
+import { API_BASE_PATH, BOT_META_PAUSED, DELEGATE_TO_BOT_TOOL } from './bot-constants.ts'
 import { toBotProfile, type BotManager, type BotProfile } from './bot-manager.ts'
 import type { CustomToolHandler } from './bot-mode.ts'
 import { delay, type QoderCloudClient, type SessionEvent, type SessionThreadView } from './client.ts'
@@ -25,11 +25,14 @@ import { CaptureSequence, isImageFilename, type ApprovalDecision, type Delivered
 
 export interface BotWorkspaceStep {
   readonly id: string
-  readonly kind: 'thinking' | 'tool' | 'browser' | 'bash' | 'file' | 'thread' | 'artifact' | 'approval' | 'error'
+  readonly kind: 'thinking' | 'tool' | 'browser' | 'bash' | 'file' | 'thread' | 'artifact' | 'approval' | 'handoff' | 'error'
   readonly title: string
   readonly detail?: string | undefined
   readonly status?: 'running' | 'done' | 'error' | undefined
   readonly timestamp?: string | undefined
+  readonly handoffTargetBot?: string | undefined
+  readonly handoffTargetBotName?: string | undefined
+  readonly handoffSessionId?: string | undefined
 }
 
 export interface BotWorkspaceArtifact {
@@ -247,22 +250,69 @@ export function projectSessionEventsToMessages(
       case 'agent.mcp_tool_use':
       case 'agent.custom_tool_use': {
         const cur = ensureAssistant(ev.id, ts)
+        const rawName = ev.name ?? 'tool'
         const server = typeof ev.mcp_server_name === 'string' ? `${ev.mcp_server_name}/` : ''
-        const toolName = `${server}${ev.name ?? 'tool'}`
+        const toolName = `${server}${rawName}`
         capture.tool(toolName, ev.input)
+        if (ev.type === 'agent.custom_tool_use' && rawName.toLowerCase() === DELEGATE_TO_BOT_TOOL) {
+          const rec = (ev.input !== null && typeof ev.input === 'object' ? ev.input : {}) as Record<string, unknown>
+          const targetBot = typeof rec.target_bot === 'string' ? rec.target_bot.trim().replace(/^[@＠]+/, '') : 'Bot'
+          const taskDetail = typeof rec.task === 'string' ? rec.task.replace(/\s+/g, ' ').trim().slice(0, 160) : ''
+          cur.steps.push({
+            id: ev.id,
+            timestamp: ts,
+            kind: 'handoff',
+            title: `转交给 ${targetBot}`,
+            ...taskDetail.length > 0 ? { detail: taskDetail } : {},
+            handoffTargetBot: targetBot,
+            status: 'done',
+          })
+          break
+        }
         const detail = summarizeInput(ev.input)
         cur.steps.push({
           id: ev.id, timestamp: ts,
-          kind: classifyToolKind(ev.name ?? 'tool'),
+          kind: classifyToolKind(rawName),
           title: toolName,
           ...detail.length > 0 ? { detail } : {},
           status: 'done',
         })
         if (remoteSessionId && tracker) {
           const rec = (ev.input !== null && typeof ev.input === 'object' ? ev.input : {}) as Record<string, unknown>
-          if ((ev.name ?? '').toLowerCase() === 'browser_navigate' && typeof rec.url === 'string' && rec.url.length > 0) {
+          if (rawName.toLowerCase() === 'browser_navigate' && typeof rec.url === 'string' && rec.url.length > 0) {
             const comp = tracker.ensureComputer({ remoteSessionId })
             comp.currentBrowserUrl = rec.url
+          }
+        }
+        break
+      }
+
+      case 'user.custom_tool_result': {
+        const refId = typeof ev.custom_tool_use_id === 'string' ? ev.custom_tool_use_id : undefined
+        const pendingAssistant = currentAssistant as { steps: BotWorkspaceStep[] } | null
+        if (refId && pendingAssistant !== null) {
+          const idx = pendingAssistant.steps.findIndex(s => s.id === refId && s.kind === 'handoff')
+          if (idx >= 0) {
+            try {
+              const parsed = JSON.parse(extractText(ev.content)) as {
+                ok?: boolean
+                target_bot_id?: string
+                target_bot_name?: string
+                task_session_id?: string
+              }
+              if (parsed.ok && (parsed.target_bot_id || parsed.target_bot_name)) {
+                const prev = pendingAssistant.steps[idx]!
+                pendingAssistant.steps[idx] = {
+                  ...prev,
+                  title: `已转给 ${parsed.target_bot_name ?? prev.handoffTargetBot ?? 'Bot'}`,
+                  ...parsed.target_bot_id ? { handoffTargetBot: parsed.target_bot_id } : {},
+                  ...parsed.target_bot_name ? { handoffTargetBotName: parsed.target_bot_name } : {},
+                  ...parsed.task_session_id ? { handoffSessionId: parsed.task_session_id } : {},
+                }
+              }
+            } catch {
+              // Ignore non-JSON custom tool results
+            }
           }
         }
         break
@@ -603,10 +653,15 @@ export class BotWorkspaceRunner {
       remoteSessionId = params.remoteSessionId.trim()
       const [agent, session] = await Promise.all([c.getAgent(params.botId, reqSignal), c.getSession(remoteSessionId, reqSignal)])
       bot = toBotProfile(agent)
+      if (bot.paused) throw new Error(`Bot「${bot.name}」当前已暂停，请先点击「恢复」后再发送消息`)
       assertSessionOwner(session, bot)
       remoteStatus = session.status
       if (session.archived_at || session.status === 'terminated') throw new Error('任务已结束，请新建任务')
     } else {
+      const precheckAgent = await c.getAgent(params.botId, reqSignal)
+      if (precheckAgent.metadata?.[BOT_META_PAUSED] === 'true') {
+        throw new Error(`Bot「${precheckAgent.name}」当前已暂停，请先点击「恢复」后再发送消息`)
+      }
       // Two tabs may race before a new Bot has a primary session ID.
       if (this.openingPrimary.has(params.botId)) throw new Error('正在打开主任务，请稍后再发送')
       this.openingPrimary.add(params.botId)
@@ -909,6 +964,21 @@ export class BotWorkspaceRunner {
           name: rawName,
           input: event.input,
         })
+        if (event.type === 'agent.custom_tool_use' && rawName.toLowerCase() === DELEGATE_TO_BOT_TOOL) {
+          const rec = (event.input !== null && typeof event.input === 'object' ? event.input : {}) as Record<string, unknown>
+          const targetBot = typeof rec.target_bot === 'string' ? rec.target_bot.trim().replace(/^[@＠]+/, '') : 'Bot'
+          const taskDetail = typeof rec.task === 'string' ? rec.task.replace(/\s+/g, ' ').trim().slice(0, 160) : ''
+          this.deps.tracker.recordToolUse(remoteSessionId, event.id, `转交给 ${targetBot}`, event.input, taskDetail)
+          runState.steps.push({
+            id: event.id,
+            kind: 'handoff',
+            title: `转交给 ${targetBot}`,
+            ...taskDetail.length > 0 ? { detail: taskDetail } : {},
+            handoffTargetBot: targetBot,
+            status: 'running',
+          })
+          break
+        }
         const server = typeof event.mcp_server_name === 'string' ? `${event.mcp_server_name}/` : ''
         const toolName = `${server}${rawName}`
         const detail = summarizeInput(event.input)
@@ -1039,6 +1109,30 @@ export class BotWorkspaceRunner {
               botId,
             }, signal)
           : undefined
+        if (pending.name.toLowerCase() === DELEGATE_TO_BOT_TOOL) {
+          const stepIdx = runState.steps.findIndex(s => s.id === eventId && s.kind === 'handoff')
+          if (stepIdx >= 0 && outcome !== undefined) {
+            try {
+              const parsed = JSON.parse(outcome.text) as {
+                ok?: boolean
+                target_bot_id?: string
+                target_bot_name?: string
+                task_session_id?: string
+              }
+              const prev = runState.steps[stepIdx]!
+              runState.steps[stepIdx] = {
+                ...prev,
+                status: parsed.ok ? 'done' : 'error',
+                ...parsed.ok && parsed.target_bot_name ? { title: `已转给 ${parsed.target_bot_name}` } : {},
+                ...parsed.target_bot_id ? { handoffTargetBot: parsed.target_bot_id } : {},
+                ...parsed.target_bot_name ? { handoffTargetBotName: parsed.target_bot_name } : {},
+                ...parsed.task_session_id ? { handoffSessionId: parsed.task_session_id } : {},
+              }
+            } catch {
+              runState.steps[stepIdx] = { ...runState.steps[stepIdx]!, status: outcome.isError ? 'error' : 'done' }
+            }
+          }
+        }
         await client.sendEvents(remoteSessionId, [
           outcome !== undefined
             ? {
