@@ -287,6 +287,12 @@ export type CreateDeploymentRequest = DeploymentCreateParams
 export type UpdateDeploymentRequest = DeploymentUpdateParams
 export type CreateDreamRequest = DreamCreateParams
 
+export interface BrowserLiveStatusView {
+  readonly status: 'ready' | 'not_started' | string
+  readonly mode?: 'vnc' | 'takeover' | string | undefined
+  readonly url?: string | undefined
+}
+
 export interface QoderCloudClientOptions {
   baseURL: string
   token: string
@@ -314,13 +320,21 @@ const DEFAULT_MAX_STREAM_FAILURES = 6
 
 export class QoderCloudClient {
   private readonly sdk: ManagedClient
+  private readonly baseURL: string
+  private readonly token: string
+  private readonly extraHeaders: Readonly<Record<string, string>>
+  private readonly fetchImpl: typeof fetch
   private readonly streamReconcileIntervalMs: number
 
   constructor(options: QoderCloudClientOptions) {
+    this.baseURL = options.baseURL.replace(/\/+$/, '')
+    this.token = options.token
+    this.extraHeaders = { ...(options.headers ?? {}) }
+    this.fetchImpl = options.fetch ?? globalThis.fetch
     this.streamReconcileIntervalMs = options.streamReconcileIntervalMs ?? DEFAULT_STREAM_RECONCILE_INTERVAL_MS
     this.sdk = new ManagedClient({
       pat: options.token,
-      baseURL: options.baseURL.replace(/\/+$/, ''),
+      baseURL: this.baseURL,
       maxRetries: options.maxRetries ?? 3,
       defaultHeaders: {
         'x-qoder-beta': DEFAULT_QODER_BETA_HEADER,
@@ -762,6 +776,72 @@ export class QoderCloudClient {
 
   archiveSession(id: string, signal?: AbortSignal): Promise<unknown> {
     return this.call(signal, () => this.sdk.sessions.archive(id, {}, post(signal)))
+  }
+
+  /**
+   * Probe `GET /sessions/{id}/browser/status` for Cloud Computer virtual desktop
+   * (`DesktopGateway` signed `wss://` URL) or BrowserUse VNC readiness.
+   */
+  getBrowserLiveStatus(sessionId: string, signal?: AbortSignal): Promise<BrowserLiveStatusView> {
+    return this.call(signal, async () => {
+      const res = await this.fetchImpl(`${this.baseURL}/sessions/${encodeURIComponent(sessionId)}/browser/status`, {
+        method: 'GET',
+        signal: signal ?? null,
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${this.token}`,
+          'x-qoder-beta': DEFAULT_QODER_BETA_HEADER,
+          ...this.extraHeaders,
+        },
+      })
+      if (!res.ok) {
+        const text = (await res.text().catch(() => '')).trim()
+        throw new QoderCloudError(res.status, 'browser_live_error', text || `HTTP ${res.status}`)
+      }
+      return (await res.json()) as BrowserLiveStatusView
+    })
+  }
+
+  /** Renew the active sandbox idle-pause lease while viewing a direct `DesktopGateway` stream. */
+  keepaliveBrowserLive(sessionId: string, signal?: AbortSignal): Promise<void> {
+    return this.call(signal, async () => {
+      const res = await this.fetchImpl(`${this.baseURL}/sessions/${encodeURIComponent(sessionId)}/browser/keepalive`, {
+        method: 'POST',
+        signal: signal ?? null,
+        headers: {
+          authorization: `Bearer ${this.token}`,
+          'x-qoder-beta': DEFAULT_QODER_BETA_HEADER,
+          ...this.extraHeaders,
+        },
+      })
+      if (!res.ok && res.status !== 204) {
+        const text = (await res.text().catch(() => '')).trim()
+        throw new QoderCloudError(res.status, 'browser_live_keepalive_error', text || `HTTP ${res.status}`)
+      }
+    })
+  }
+
+  /**
+   * Build the authenticated upstream WebSocket target for `LiveStreamProxy`.
+   * Credentials stay strictly inside the Node Host and are never returned to the browser.
+   */
+  upstreamLivestreamTarget(
+    sessionId: string,
+    mode: 'vnc' | 'liveview' = 'vnc',
+  ): { readonly url: string; readonly headers: Readonly<Record<string, string>> } {
+    const parsed = new URL(`${this.baseURL}/sessions/${encodeURIComponent(sessionId)}/browser/livestream`)
+    parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:'
+    if (mode === 'liveview') {
+      parsed.searchParams.set('mode', 'liveview')
+    }
+    return {
+      url: parsed.toString(),
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        'x-qoder-beta': DEFAULT_QODER_BETA_HEADER,
+        ...this.extraHeaders,
+      },
+    }
   }
 
   async *streamEvents(id: string, lastEventId: string | undefined, signal: AbortSignal): AsyncGenerator<SessionEvent> {

@@ -78,9 +78,16 @@ export interface PreboundDshSession {
 
 const MAX_ACTIVITIES_PER_SESSION = 60
 
-export function defaultQoderTakeoverUrl(remoteSessionId: string, metadata?: Readonly<Record<string, string>>): string {
+export function directTakeoverUrl(metadata?: Readonly<Record<string, string>>): string | undefined {
   const direct = metadata?.agentbay_takeover_url || metadata?.takeover_url || metadata?.browser_takeover_url
-  if (typeof direct === 'string' && direct.trim().length > 0) return direct.trim()
+  if (typeof direct !== 'string') return undefined
+  const trimmed = direct.trim()
+  return /^https?:\/\//i.test(trimmed) ? trimmed : undefined
+}
+
+export function defaultQoderTakeoverUrl(remoteSessionId: string, metadata?: Readonly<Record<string, string>>): string {
+  const direct = directTakeoverUrl(metadata)
+  if (direct !== undefined) return direct
   return `https://qoder.com/cloud/sessions/${encodeURIComponent(remoteSessionId)}/browser`
 }
 

@@ -1,8 +1,10 @@
 import { fileUrl, formatTimeAgo } from './api.js'
 import { conversationComponents } from './conversation.jsx'
+import { makeLiveScreen } from './live-screen.jsx'
 import { makePreview } from './preview.jsx'
 import { statusText } from './workbench.js'
 export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox }) {
+  const LiveScreen = makeLiveScreen(React, { Icon })
   const Preview = makePreview(React, fileUrl, RichText)
   const { ActivityList } = conversationComponents(React)
   function Divider({ split, setSplit }) {
@@ -64,7 +66,6 @@ export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox 
               .reverse(),
       [workspace],
     )
-    const url = workspace?.takeoverUrl
     const matches = (...values) => values.some((v) => v?.toLowerCase().includes(query.toLowerCase().trim()))
     const filtered = events.filter((e) => matches(e.title, e.detail)),
       filteredThreads = threads.filter((t) => matches(t.agent?.name, t.id, t.task, t.result)),
@@ -81,17 +82,6 @@ export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox 
         <div className="qb-computer-head">
           <Icon name="Cloud" size={18} />
           <strong title={env?.name}>{env?.name || '云电脑'}</strong>
-          {!problem && url?.startsWith('https://') && (
-            <a
-              data-testid="qoder-take-control-btn"
-              target="_blank"
-              href={url}
-              rel="noreferrer"
-              title="在新标签页打开，任务继续运行"
-            >
-              外部接管 <Icon name="ExternalLink" size={13} />
-            </a>
-          )}
           {resizeComputer && (
             <Action
               data-testid="qoder-resize-computer"
@@ -105,12 +95,12 @@ export function computerPanel(React, { Icon, Action, RichText, Blank, SearchBox 
             {label}
             {env?.config?.idle_timeout_seconds > 0 &&
               ' · 闲置 ' + Math.round(env.config.idle_timeout_seconds / 60) + ' 分钟后休眠'}
-            {label === '执行中' && url && ' · 接管不会暂停任务'}
           </small>
           {!env && !workspace?.remoteSession && bot && (
             <Action onClick={() => show('env')}>选择云电脑</Action>
           )}
         </div>
+        <LiveScreen workspace={workspace} bot={bot} label={label} problem={problem} events={events} />
         <Preview artifacts={files} selected={selected} onSelect={onSelect} url={comp?.currentBrowserUrl} />
         <div className="qb-tabs" role="group" aria-label="云电脑详情">
           {[

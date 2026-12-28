@@ -5,7 +5,7 @@
 
 **Qoder Cloud Bots 常驻工作台**是一个面向 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）的 **7×24 常驻云端 AI 团队**插件。它对接 [Qoder Cloud Agents](https://docs.qoder.com/zh/qoder/qbot) Managed API（`/api/v1/cloud`），通过声明式 Bundle 叠合（[`cordis.patch.yml`](./cordis.patch.yml)）在**不占用普通工作区会话列表、不在常规聊天输入框注入任何冗余开关**的前提下，提供四个互补入口：
 
-- **🤖 独立一级应用 `Bots`（左侧主导航栏）**：拥有专属持久化共享云电脑（`runtime_mode: "shared"` + 每 Bot 独立 `slot_id` 虚拟桌面槽位）、Cloud Chrome 实时截图并排预览与一键「外部接管」、Bot 置顶与一键暂停/恢复、划词精准引用、长期记忆在线编辑及 7×24 定时巡检收件箱。
+- **🤖 独立一级应用 `Bots`（左侧主导航栏）**：拥有专属持久化共享云电脑（`runtime_mode: "shared"` + 每 Bot 独立 `slot_id` 虚拟桌面槽位）、**右侧常驻云电脑实时视口（`@novnc/novnc` 实时桌面原地观看与一键「人工接管 / 交还控制」、BYOC 签名直连 `<iframe>` 内嵌、实时终端执行画面）**、Bot 置顶与一键暂停/恢复、划词精准引用、长期记忆在线编辑及 7×24 定时巡检收件箱。
 - **🎯 按名委派工具（`ask_qoder_bot`）**：在普通本地会话中直接点名任意云端专家 Bot 或 Multi-Bot Team（如 `web-operator`、`code-reviewer`），自动挂载其专属记忆库与当前 Git 仓库异步执行并回传结论。
 - **🧵 并行子代理（`subagent_qoder_bots`）**：支持在普通会话中以 `@<Bot名称或内置模板>` 前缀同时向多个不同职责的云端 Bot 并行分发子任务（目标模板未创建时自动开通并绑定记忆库）。
 - **⌨️ 全生命周期斜杠命令（`/qoder-bot`）**：在 Web、桌面客户端或 CLI 一站式管理云电脑环境、Bot 创建/组队/暂停恢复、长期记忆读写、Copy-on-Write Dream 记忆蒸馏回滚及离线巡检报告。
@@ -37,7 +37,7 @@
 - **多角色职责分工与跨 Bot 任务转交（`delegate_to_bot` & `Coordinator + Advisor`）**：为不同职责创建专家 Bot——可在主对话中通过 `@Bot名` 让当前 Bot 调用 `delegate_to_bot` 把整理好的检查清单转交给 `code-reviewer` 核对（消息下方自动生成 **「已转给 `<Bot>` · 查看对话」** 一键跳转卡片），也可一键组建带 `Advisor` 的 Multi-Bot Team 并行拆解复合目标。
 - **跨会话持久记忆与安全蒸馏（`MemoryStore` + Copy-on-Write `Dream`）**：每个托管 Bot 自动绑定独立云端 `MemoryStore`（挂载于沙箱 `/data/.agent/awareness/`），记住项目约定与个人偏好；记忆膨胀时可一键启动 `Dream` 蒸馏，先逐文件预览 Markdown Diff 再原子切库，随时支持秒级回滚上一快照。
 - **7×24 定时自动跟进与离线收件箱（`Deployments`）**：在工作台或直接用自然语言交代巡检范围、五段 POSIX Cron 频率与时区（如「每周一至周五 09:00 汇总新提交风险」），Bot 自动建立云端定时跟进；运行报告汇聚至「收件箱」，点击「接续对话」即可在对应会话内追问。
-- **高敏门禁审批与浏览器人工接管（`Needs Approval` + 外部接管）**：开启 `gated` 门禁后，云电脑内 `Bash`、`Write`、`Edit` 操作均须在对话或收件箱中人工批准（同一次请求全局单次消费）；遇到目标网站登录、2FA 或验证码时，点击右侧云电脑面板「外部接管」亲自完成验证后无缝续跑。
+- **高敏门禁审批与云电脑面板内原地人工接管（`Needs Approval` + 原地 noVNC 接管）**：开启 `gated` 门禁后，云电脑内 `Bash`、`Write`、`Edit` 操作均须在对话或收件箱中人工批准（同一次请求全局单次消费）；遇到目标网站登录、2FA 或验证码时，右侧云电脑面板默认以「观看中」实时呈现远程桌面（或内嵌 BYOC 签名直连 `<iframe>`），直接点击面板右上角 **「人工接管」** 即可在原地键鼠操作而无需跳出工作台新开页面，验证完成后点击 **「交还控制」** 即可让 Bot 无缝续跑。
 
 ### 2. Qoder 系列三款 DSH 插件选型对比
 
@@ -99,8 +99,8 @@ git clone https://github.com/QoderAI/dsh-qoder-bots.git
 cd dsh-qoder-bots
 npm ci
 npm pack
-# 生成 qoder-ai-dsh-qoder-bots-0.1.6.tgz，放到固定目录后使用绝对路径添加：
-dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.6.tgz
+# 生成 qoder-ai-dsh-qoder-bots-0.1.7.tgz，放到固定目录后使用绝对路径添加：
+dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.7.tgz
 ```
 
 首次安装插件后重启 `dsh web`（或完全退出重开桌面客户端）即可在左侧主导航看到 **`Bots`** 图标。
@@ -149,7 +149,7 @@ dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.6.tgz
 | 面板 / 交互 | 核心操作 | 产出与体验保障 |
 | --- | --- | --- |
 | **Bot 列表与云电脑选择**（左侧栏） | 搜索、**置顶/取消置顶** Bot；点击「新建 Bot」（默认 `Auto` 模型，可按需从 `/models` 下拉指定、配置敏感操作审批、Cloud Chrome、技能与凭据库）或点击「组队」创建 `Coordinator + Advisor` 协作组；底部切换或一键「开通云电脑」 | 每个 Bot 输入草稿按 `Bot + 任务` 独立保留；顶部工具栏支持一键**暂停 / 恢复**当前 Bot 及 `⌘K / Ctrl+K` 全局快速查找 |
-| **对话与并排云电脑**（`对话` + 右侧 `云电脑`） | 发送指令与附件；输入 `@` 引用其他 Bot、交付文件或最近消息；**选中回复中的某几段文字点击「引用回复」可逐段精准引用到输入框**；收到跨 Bot 转交结果时点击 **「已转给 `<Bot>` · 查看对话」** 直达接收方任务 | 右侧「云电脑」实时同步网页截图、工具事件、协作子线程（分派任务与结果）和交付文件；点击「外部接管」在新标签页打开远程桌面（接管不会中断当前执行） |
+| **对话与并排云电脑**（`对话` + 右侧 `云电脑`） | 发送指令与附件；输入 `@` 引用其他 Bot、交付文件或最近消息；**选中回复中的某几段文字点击「引用回复」可逐段精准引用到输入框**；收到跨 Bot 转交结果时点击 **「已转给 `<Bot>` · 查看对话」** 直达接收方任务 | 右侧「云电脑」顶部常驻**实时桌面/终端视口**：支持 `@novnc/novnc` 实时桌面观看与一键原地 **「人工接管 / 交还控制」**（兼容 `DesktopGateway` 签名流、本地零密钥泄漏 `LiveStreamProxy` 桥接与 BYOC 直连 `<iframe>`），未启动桌面时实时同步终端步骤、协作子线程与交付文件 |
 | **多任务管理与用量提醒**（`任务`） | 查看主任务与独立任务、固定常用任务、按状态筛选或按 `Credits` 用量从高到低排序；支持设置本标签页的「会话用量提醒」与「单轮超时分钟数」 | 各独立任务拥有隔离会话上下文，同时共享同一个 Bot 的长期 `MemoryStore`；仅空闲独立任务允许单独归档，避免误删主任务 |
 | **长期记忆与 Dream 蒸馏**（`记忆`） | 浏览/新建 `/data/.agent/awareness/` 下的 Markdown 记忆文件，`⌘S / Ctrl+S` 保存，切换「预览 / 差异 / 历史版本」；点击「整理记忆」运行 Copy-on-Write Dream 并按文件勾选应用 | `content_sha256` 摘要校验防止多端并发写覆盖；Dream 永不原地篡改旧库，异常结果可一键秒级回滚至上一快照 |
 | **定时任务与主动收件箱**（`定时任务` · `收件箱`） | 选择高频预设或自定义 5 段 POSIX Cron + 时区创建云端巡检，实时预览最近 3 次触发时间；在「收件箱」集中处理全部 Bot 的 `Needs Approval` 审批与未读巡检报告 | 巡检由云端 `Deployments` 独立调度，本机休眠关机不受影响；收件箱报告点击「接续对话」即可无缝跳入该次巡检会话继续追问 |
@@ -248,9 +248,9 @@ dsh plugin --profile web add ~/dsh-plugins/qoder-ai-dsh-qoder-bots-0.1.6.tgz
 | [`src/routines.ts`](./src/routines.ts) / [`src/schedule.ts`](./src/schedule.ts) | 7×24 云端定时巡检（`Deployments`）、5 段 POSIX Cron 时区推算、离线收件箱报告提取与 `manage_bot_routine` 工具处理 |
 | [`src/dreams.ts`](./src/dreams.ts) | Copy-on-Write Dream 记忆蒸馏、文件级 Diff 预览与修订号校验、原子切库及秒级回滚 |
 | [`src/bot-mode.ts`](./src/bot-mode.ts) / [`src/bot-route.ts`](./src/bot-route.ts) / [`src/bot-tool.ts`](./src/bot-tool.ts) / [`src/run.ts`](./src/run.ts) | `QoderBotAdapter` 多模态会话适配器、`ask_qoder_bot` 工具定义、单次 `@bot` 委派执行器与 GitHub/通用 Git 仓库自动挂载 |
-| [`src/api-routes.ts`](./src/api-routes.ts) / [`src/live-tracker.ts`](./src/live-tracker.ts) / [`src/command.ts`](./src/command.ts) | `/api/qoder-bots/*` JSON 与二进制文件流桥接、实时浏览器帧与单次审批状态机、`/qoder-bot` 斜杠命令处理器 |
+| [`src/api-routes.ts`](./src/api-routes.ts) / [`src/live-stream-proxy.ts`](./src/live-stream-proxy.ts) / [`src/live-tracker.ts`](./src/live-tracker.ts) / [`src/command.ts`](./src/command.ts) | `/api/qoder-bots/*` JSON 与二进制文件流桥接、本机 `127.0.0.1` 单次票据 WebSocket VNC 安全代理桥、实时浏览器帧与单次审批状态机、`/qoder-bot` 斜杠命令处理器 |
 | [`src/templates.ts`](./src/templates.ts) | 8 个开箱即用的专家 Bot 角色模板、记忆意识规范与 Cloud Chrome 实时截图投递指令 |
-| [`src/ui/*`](./src/ui) → [`client.js`](./client.js) | 零运行时外部依赖的独立 `Bots` 前端工作台源码（经 `scripts/bundle.mts` 打包为浏览器 IIFE `client.js`） |
+| [`src/ui/*`](./src/ui)（含 [`live-screen.jsx`](./src/ui/live-screen.jsx)）→ [`client.js`](./client.js) | 按需懒加载 `@novnc/novnc` 的独立 `Bots` 前端工作台与常驻云电脑实时视口源码（经 `scripts/bundle.mts` 打包为浏览器 IIFE `client.js`） |
 | [`tests/*.spec.ts`](./tests) / [`tests/studio-flows.cjs`](./tests/studio-flows.cjs) | 本地模拟网关集成测试、工作台状态与并发锁单测，以及 Playwright 桌面/移动端响应式 + `axe-core` WCAG 2.1 AA 无障碍端到端验收套件 |
 
 ### 2. 本地构建与必过质量门禁
@@ -276,7 +276,7 @@ npm pack --dry-run
 
 ### 3. 发版流水线（[`.github/workflows/publish.yml`](./.github/workflows/publish.yml)）
 
-升级 `package.json`、`package-lock.json` 与 `README.md` 中的版本号并合入 `main` 后，推送匹配的 `v<version>` Tag（如 `v0.1.6`）或在 GitHub Actions 手动触发 **Publish to npm** 工作流，流水线会自动执行 `npm ci`、`npm run typecheck`、`npm test`、校验 Tag 与 `package.json` 版本一致后发布至 npm（启用 provenance 签名）。
+升级 `package.json`、`package-lock.json` 与 `README.md` 中的版本号并合入 `main` 后，推送匹配的 `v<version>` Tag（如 `v0.1.7`）或在 GitHub Actions 手动触发 **Publish to npm** 工作流，流水线会自动执行 `npm ci`、`npm run typecheck`、`npm test`、校验 Tag 与 `package.json` 版本一致后发布至 npm（启用 provenance 签名）。
 
 ---
 

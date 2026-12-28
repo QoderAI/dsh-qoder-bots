@@ -1,8 +1,181 @@
 // A separate browser context keeps this deterministic. All plugin requests, including
 // reads, are fulfilled by the local fixtures below. No external mutations.
 const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
+const http = require('node:http')
 const path = require('node:path')
+
+function startMockVncServer() {
+  let pointerPackets = 0
+  const activeConns = new Set()
+  const srv = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', connection: 'close' })
+    res.end('<!doctype html><title>Inline Takeover</title><body style="margin:0;background:#0f172a;color:#f8fafc">Takeover Ready</body>')
+  })
+  srv.on('connection', (sock) => {
+    activeConns.add(sock)
+    sock.on('close', () => activeConns.delete(sock))
+  })
+  const wsFrame = (payload) => {
+    const len = payload.length
+    if (len < 126) return Buffer.concat([Buffer.from([0x82, len]), payload])
+    const head = Buffer.alloc(4)
+    head[0] = 0x82
+    head[1] = 126
+    head.writeUInt16BE(len, 2)
+    return Buffer.concat([head, payload])
+  }
+  srv.on('upgrade', (req, socket) => {
+    const accept = crypto
+      .createHash('sha1')
+      .update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+      .digest('base64')
+    const proto = req.headers['sec-websocket-protocol'] ? 'Sec-WebSocket-Protocol: binary\r\n' : ''
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        proto +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    )
+    // RFB 3.8 server greeting
+    socket.write(wsFrame(Buffer.from('RFB 003.008\n', 'ascii')))
+    let stage = 'version'
+    let rawBuf = Buffer.alloc(0)
+    let rfbBuf = Buffer.alloc(0)
+
+    const onRfbBytes = (chunk) => {
+      rfbBuf = Buffer.concat([rfbBuf, chunk])
+      while (rfbBuf.length > 0) {
+        if (stage === 'version') {
+          if (rfbBuf.length < 12) return
+          rfbBuf = rfbBuf.subarray(12)
+          stage = 'security'
+          socket.write(wsFrame(Buffer.from([1, 1]))) // 1 security type: None (1)
+        } else if (stage === 'security') {
+          if (rfbBuf.length < 1) return
+          rfbBuf = rfbBuf.subarray(1)
+          stage = 'init'
+          socket.write(wsFrame(Buffer.from([0, 0, 0, 0]))) // SecurityResult = OK
+        } else if (stage === 'init') {
+          if (rfbBuf.length < 1) return
+          rfbBuf = rfbBuf.subarray(1)
+          stage = 'ready'
+          // ServerInit: 320x200, 32bpp, depth 24, little-endian, true-color, RGB max 255 shift 0/8/16, name "qbot"
+          const init = Buffer.alloc(28)
+          init.writeUInt16BE(320, 0)
+          init.writeUInt16BE(200, 2)
+          init[4] = 32
+          init[5] = 24
+          init[6] = 0
+          init[7] = 1
+          init.writeUInt16BE(255, 8)
+          init.writeUInt16BE(255, 10)
+          init.writeUInt16BE(255, 12)
+          init[14] = 0
+          init[15] = 8
+          init[16] = 16
+          init.writeUInt32BE(4, 20)
+          init.write('qbot', 24, 'ascii')
+          socket.write(wsFrame(init))
+        } else {
+          const msgType = rfbBuf[0]
+          if (msgType === 0) {
+            if (rfbBuf.length < 20) return
+            rfbBuf = rfbBuf.subarray(20)
+          } else if (msgType === 2) {
+            if (rfbBuf.length < 4) return
+            const n = rfbBuf.readUInt16BE(2)
+            if (rfbBuf.length < 4 + n * 4) return
+            rfbBuf = rfbBuf.subarray(4 + n * 4)
+          } else if (msgType === 3) {
+            if (rfbBuf.length < 10) return
+            const inc = rfbBuf[1]
+            rfbBuf = rfbBuf.subarray(10)
+            if (inc === 0) {
+              // Send a 2x2 solid slate-blue Raw rectangle so canvas renders immediately
+              const rect = Buffer.alloc(4 + 12 + 16)
+              rect[0] = 0 // FramebufferUpdate
+              rect.writeUInt16BE(1, 2)
+              rect.writeUInt16BE(0, 4)
+              rect.writeUInt16BE(0, 6)
+              rect.writeUInt16BE(2, 8)
+              rect.writeUInt16BE(2, 10)
+              rect.writeInt32BE(0, 12) // Raw encoding
+              for (let p = 16; p < 32; p += 4) {
+                rect[p] = 30
+                rect[p + 1] = 64
+                rect[p + 2] = 175
+                rect[p + 3] = 255
+              }
+              socket.write(wsFrame(rect))
+            }
+          } else if (msgType === 4) {
+            if (rfbBuf.length < 8) return
+            rfbBuf = rfbBuf.subarray(8)
+          } else if (msgType === 5) {
+            if (rfbBuf.length < 6) return
+            pointerPackets++
+            rfbBuf = rfbBuf.subarray(6)
+          } else {
+            rfbBuf = Buffer.alloc(0)
+          }
+        }
+      }
+    }
+
+    socket.on('data', (chunk) => {
+      rawBuf = Buffer.concat([rawBuf, chunk])
+      while (rawBuf.length >= 2) {
+        const opcode = rawBuf[0] & 0x0f
+        const masked = (rawBuf[1] & 0x80) !== 0
+        let len = rawBuf[1] & 0x7f
+        let offset = 2
+        if (len === 126) {
+          if (rawBuf.length < 4) return
+          len = rawBuf.readUInt16BE(2)
+          offset = 4
+        } else if (len === 127) {
+          if (rawBuf.length < 10) return
+          len = Number(rawBuf.readBigUInt64BE(2))
+          offset = 10
+        }
+        const maskLen = masked ? 4 : 0
+        if (rawBuf.length < offset + maskLen + len) return
+        const mask = masked ? rawBuf.subarray(offset, offset + 4) : null
+        const payload = Buffer.from(rawBuf.subarray(offset + maskLen, offset + maskLen + len))
+        rawBuf = rawBuf.subarray(offset + maskLen + len)
+        if (opcode === 0x8) {
+          socket.end()
+          return
+        }
+        if (mask) {
+          for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3]
+        }
+        if (opcode === 0x2 || opcode === 0x0) {
+          onRfbBytes(payload)
+        }
+      }
+    })
+  })
+  return new Promise((resolve) => {
+    srv.listen(0, '127.0.0.1', () => {
+      const port = srv.address().port
+      resolve({
+        wsUrl: `ws://127.0.0.1:${port}/livestream`,
+        takeoverUrl: `http://127.0.0.1:${port}/takeover`,
+        getPointerPackets: () => pointerPackets,
+        close: () => {
+          for (const s of activeConns) s.destroy()
+          return new Promise((r) => srv.close(() => r()))
+        },
+      })
+    })
+  })
+}
+
 module.exports = async function studioFlows(browser, openBots, folder) {
+  const mockVnc = await startMockVncServer()
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
     locale: 'zh-CN',
@@ -69,6 +242,7 @@ module.exports = async function studioFlows(browser, openBots, folder) {
   let boundBot
   let auth = true
   let configured = true
+  let liveStreamMode = 'off' // 'off' | 'vnc' | 'takeover'
   const routines = []
   // Hold a single response until the test has navigated away and back.
   const holds = new Map()
@@ -109,6 +283,8 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         remoteSession: task,
         remoteSessionId: session,
         environment: env,
+        liveStreamSupported: liveStreamMode !== 'off',
+        directTakeoverUrl: liveStreamMode === 'takeover' ? mockVnc.takeoverUrl : null,
         computer: { status: 'idle' },
         threads: [
           {
@@ -237,6 +413,17 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         tasks.push({ id, title: body.title, status: 'idle' })
         return data({ remoteSessionId: id })
       }
+      case 'browserLiveStatus': {
+        if (liveStreamMode === 'vnc') {
+          return data({ status: 'ready', mode: 'vnc', wsUrl: mockVnc.wsUrl, directGateway: false })
+        }
+        if (liveStreamMode === 'takeover') {
+          return data({ status: 'ready', mode: 'takeover', takeoverUrl: mockVnc.takeoverUrl })
+        }
+        return data({ status: 'unavailable' })
+      }
+      case 'keepaliveBrowserLive':
+        return data({})
       case 'configureAuth': {
         if (body.token !== 'pt-valid-ui-token') {
           return route.fulfill({ status: 400, json: { ok: false, error: '凭证校验失败：Token 无效或已失效' } })
@@ -302,7 +489,40 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     await environment.waitFor({ state: 'hidden' })
     const compose = id('bot-composer-input')
     await id('toggle-computer').click()
+    // 1. Verify persistent terminal live-screen viewport renders recent step commands cleanly
+    await id('computer-screen').waitFor()
+    await id('terminal-screen').getByText(/收到 Worker 汇报/).waitFor()
     await shot('cloud-side')
+    // 2. Verify live @novnc/novnc VNC desktop connects in-panel (viewOnly "观看中" -> "人工接管" -> "交还控制") without opening a new tab!
+    liveStreamMode = 'vnc'
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await id('live-vnc-screen').locator('canvas').waitFor()
+    await id('vnc-control-btn').waitFor()
+    assert.equal(await id('vnc-control-btn').innerText(), '人工接管')
+    await id('computer-screen').getByText('云电脑实时桌面 · 观看中').waitFor()
+    const vncCanvas = id('live-vnc-screen').locator('canvas')
+    await vncCanvas.click({ position: { x: 20, y: 20 } })
+    await page.waitForTimeout(60)
+    assert.equal(mockVnc.getPointerPackets(), 0, 'viewOnly mode must not forward mouse events to VNC')
+    await id('vnc-control-btn').click()
+    await id('computer-screen').getByText('云电脑实时桌面 · 人工接管中').waitFor()
+    assert.equal(await id('vnc-control-btn').getAttribute('aria-pressed'), 'true')
+    await shot('cloud-live-vnc')
+    await vncCanvas.click({ position: { x: 30, y: 30 } })
+    await page.waitForFunction(() => true)
+    await page.waitForTimeout(80)
+    assert.ok(mockVnc.getPointerPackets() > 0, 'interactive takeover must forward mouse events directly to VNC')
+    await id('vnc-control-btn').click()
+    await id('computer-screen').getByText('云电脑实时桌面 · 观看中').waitFor()
+    // 3. Verify direct BYOC takeover URL embeds inline <iframe> directly inside the Cloud Computer panel
+    liveStreamMode = 'takeover'
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await id('inline-takeover-frame').waitFor()
+    await id('computer-screen').getByText('云电脑实时桌面 · 可直接操作').waitFor()
+    await shot('cloud-inline-takeover')
+    liveStreamMode = 'off'
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await id('terminal-screen').waitFor()
     await button('子线程 (1)').click()
     await root.getByText('检索 E2B 与 Daytona 云沙箱架构差异').waitFor()
     await root.getByText('调研结论', { exact: true }).waitFor()
@@ -580,5 +800,6 @@ module.exports = async function studioFlows(browser, openBots, folder) {
     console.log('Extended keyboard, scope, management, mobile and axe checks passed')
   } finally {
     await page.close()
+    await mockVnc.close()
   }
 }
