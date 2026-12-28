@@ -270,3 +270,21 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+----------------
+
+@novnc/novnc 1.7.0
+
+Mozilla Public License Version 2.0 (MPL-2.0)
+(with portions under BSD-2-Clause, BSD-3-Clause, and pako MIT/Zlib)
+
+Copyright (C) 2019 The noVNC Authors
+https://github.com/novnc/noVNC
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+pako (bundled in @novnc/novnc/vendor/pako):
+Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn (MIT License)

@@ -1921,3 +1921,269 @@ describe('Dynamic /models catalog resolution for Bots, Multi-Bot Teams & Dreams'
     expect(resolved.bot.model).toBe('qmodel_latest')
   })
 })
+
+describe('LiveStreamProxy & Cloud Computer Live Desktop / Takeover API Bridge', () => {
+  it('bridges VNC WebSocket frames over single-use loopback tickets without leaking QODER_PAT and rejects ticket replay', async () => {
+    const { createHash } = await import('node:crypto')
+    const { createServer } = await import('node:http')
+    const { connect } = await import('node:net')
+    const { LiveStreamProxy } = await import('../src/live-stream-proxy.ts')
+
+    let seenAuthHeader = ''
+    let seenBetaHeader = ''
+    let seenProtoHeader = ''
+
+    const upstreamSockets = new Set<import('node:stream').Duplex>()
+    const upstream = createServer()
+    upstream.on('upgrade', (req, socket) => {
+      upstreamSockets.add(socket)
+      socket.on('close', () => upstreamSockets.delete(socket))
+      seenAuthHeader = String(req.headers.authorization ?? '')
+      seenBetaHeader = String(req.headers['x-qoder-beta'] ?? '')
+      seenProtoHeader = String(req.headers['sec-websocket-protocol'] ?? '')
+      const accept = createHash('sha1')
+        .update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest('base64')
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\n' +
+        'Upgrade: websocket\r\n' +
+        'Connection: Upgrade\r\n' +
+        'Sec-WebSocket-Protocol: binary\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n` +
+        'RFB 003.008\n',
+      )
+      socket.on('data', (chunk) => {
+        // Echo client bytes back prefixed with ACK:
+        socket.write(Buffer.concat([Buffer.from('ACK:'), chunk]))
+      })
+    })
+    await new Promise<void>(resolve => upstream.listen(0, '127.0.0.1', () => resolve()))
+    const upstreamPort = (upstream.address() as { port: number }).port
+
+    const proxy = new LiveStreamProxy()
+    try {
+      const wsUrl = await proxy.mintStreamUrl({
+        url: `ws://127.0.0.1:${upstreamPort}/api/v1/cloud/sessions/sess_vnc/browser/livestream`,
+        headers: {
+          Authorization: 'Bearer pt-secret-never-in-browser',
+          'x-qoder-beta': 'browser-use-2026-07-14',
+        },
+      })
+      expect(wsUrl.startsWith('ws://127.0.0.1:')).toBe(true)
+      expect(wsUrl.includes('pt-secret')).toBe(false)
+
+      const parsed = new URL(wsUrl)
+      const roundTrip = await new Promise<string>((resolve, reject) => {
+        const sock = connect({ host: '127.0.0.1', port: Number(parsed.port) }, () => {
+          sock.write(
+            `GET ${parsed.pathname}${parsed.search} HTTP/1.1\r\n` +
+            `Host: ${parsed.host}\r\n` +
+            'Upgrade: websocket\r\n' +
+            'Connection: Upgrade\r\n' +
+            'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+            'Sec-WebSocket-Version: 13\r\n' +
+            'Sec-WebSocket-Protocol: binary\r\n\r\n',
+          )
+        })
+        let buf = ''
+        sock.on('data', (chunk) => {
+          buf += chunk.toString('utf8')
+          if (buf.includes('RFB 003.008\n') && !buf.includes('ACK:')) {
+            sock.write('CLIENT_RFB_INIT')
+          } else if (buf.includes('ACK:CLIENT_RFB_INIT')) {
+            sock.destroy()
+            resolve(buf)
+          }
+        })
+        sock.on('error', reject)
+      })
+
+      expect(roundTrip).toContain('101 Switching Protocols')
+      expect(roundTrip).toContain('RFB 003.008\n')
+      expect(roundTrip).toContain('ACK:CLIENT_RFB_INIT')
+      expect(seenAuthHeader).toBe('Bearer pt-secret-never-in-browser')
+      expect(seenBetaHeader).toBe('browser-use-2026-07-14')
+      expect(seenProtoHeader).toBe('binary')
+
+      // Replaying the same single-use ticket must fail with 401 Unauthorized
+      const replayStatus = await new Promise<string>((resolve, reject) => {
+        const sock = connect({ host: '127.0.0.1', port: Number(parsed.port) }, () => {
+          sock.write(
+            `GET ${parsed.pathname}${parsed.search} HTTP/1.1\r\n` +
+            `Host: ${parsed.host}\r\n` +
+            'Upgrade: websocket\r\n' +
+            'Connection: Upgrade\r\n' +
+            'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+            'Sec-WebSocket-Version: 13\r\n\r\n',
+          )
+        })
+        let resp = ''
+        sock.on('data', (c) => { resp += c.toString('utf8') })
+        sock.on('close', () => resolve(resp))
+        sock.on('error', reject)
+      })
+      expect(replayStatus).toContain('401 Unauthorized')
+    } finally {
+      await proxy.close()
+      for (const s of upstreamSockets) s.destroy()
+      await new Promise<void>(resolve => upstream.close(() => resolve()))
+    }
+  })
+
+  it('resolves DesktopGateway signed URLs, local proxy tickets, BYOC directTakeoverUrl, and 404 pre-rollout fallback in browserLiveStatus', async () => {
+    const { LiveStreamProxy } = await import('../src/live-stream-proxy.ts')
+    const { DreamManager } = await import('../src/dreams.ts')
+    const { RoutineManager } = await import('../src/routines.ts')
+    const { LiveSessionTracker } = await import('../src/live-tracker.ts')
+    const { createBotApiHandlers } = await import('../src/api-routes.ts')
+
+    let mode: 'gateway' | 'cas-bridge' | '404' = 'gateway'
+    let keepaliveCalls = 0
+    let sessionMetadata: Record<string, string> = {}
+
+    const customFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      const u = new URL(url)
+      if (u.pathname.endsWith('/agents/agent_1')) {
+        return new Response(JSON.stringify({
+          id: 'agent_1',
+          name: 'Cloud Bot',
+          version: 1,
+          metadata: { dsh_bot: 'true', dsh_primary_session_id: 'sess_live' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.pathname.endsWith('/sessions/sess_live')) {
+        return new Response(JSON.stringify({
+          id: 'sess_live',
+          status: 'running',
+          agent: { id: 'agent_1' },
+          environment_id: 'env_shared',
+          metadata: sessionMetadata,
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.pathname.endsWith('/sessions/sess_live/threads')) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.pathname.endsWith('/environments/env_shared')) {
+        return new Response(JSON.stringify({
+          id: 'env_shared',
+          name: 'dsh-bots-cloud-computer',
+          config: { type: 'cloud', runtime_mode: 'shared', idle_timeout_seconds: 3600 },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.pathname.endsWith('/sessions/sess_live/browser/status')) {
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer pt-live')
+        if (mode === '404') {
+          return new Response('404 page not found', { status: 404 })
+        }
+        if (mode === 'gateway') {
+          return new Response(JSON.stringify({
+            status: 'ready',
+            mode: 'vnc',
+            url: 'wss://desktop-gw.qoder.com/ws/livestream/bot_agent_1?jwt=signed',
+          }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response(JSON.stringify({ status: 'ready' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      if (u.pathname.endsWith('/sessions/sess_live/browser/keepalive')) {
+        keepaliveCalls++
+        return new Response(null, { status: 204 })
+      }
+      return new Response('not found', { status: 404 })
+    }
+
+    const client = new QoderCloudClient({
+      baseURL: 'https://api.qoder.com/api/v1/cloud',
+      token: 'pt-live',
+      fetch: customFetch,
+      maxRetries: 0,
+    })
+    const manager = new BotManager({
+      configured: () => ({ botId: 'agent_1', environmentId: 'env_shared' }),
+      defaultBotName: 'dsh-bot-coder',
+      defaultTemplateId: 'general-coder',
+      autoMemory: false,
+      entryId: 'qoder-bots',
+      persist: async () => true,
+    })
+    const liveProxy = new LiveStreamProxy()
+    const api = createBotApiHandlers({
+      baseURL: 'https://api.qoder.com/api/v1/cloud',
+      client: async () => client,
+      manager,
+      routines: new RoutineManager({ manager, repositoryMode: 'none', environmentVariables: {} }),
+      dreams: new DreamManager(manager),
+      tracker: new LiveSessionTracker(),
+      liveProxy,
+      persist: async () => true,
+      cwd: () => process.cwd(),
+    })
+
+    try {
+      // 1. DesktopGateway signed wss:// passthrough + keepalive
+      const gwRes = await (await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'browserLiveStatus', remoteSessionId: 'sess_live', botId: 'agent_1' }),
+      }))).json() as Record<string, any>
+      expect(gwRes).toEqual({
+        ok: true,
+        status: 'ready',
+        mode: 'vnc',
+        wsUrl: 'wss://desktop-gw.qoder.com/ws/livestream/bot_agent_1?jwt=signed',
+        directGateway: true,
+      })
+
+      const kaRes = await (await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'keepaliveBrowserLive', remoteSessionId: 'sess_live', botId: 'agent_1' }),
+      }))).json() as Record<string, any>
+      expect(kaRes.ok).toBe(true)
+      expect(keepaliveCalls).toBe(1)
+
+      // 2. CAS direct /livestream fallback mints local loopback ticket without exposing token
+      mode = 'cas-bridge'
+      const proxyRes = await (await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'browserLiveStatus', remoteSessionId: 'sess_live', botId: 'agent_1' }),
+      }))).json() as Record<string, any>
+      expect(proxyRes.ok).toBe(true)
+      expect(proxyRes.status).toBe('ready')
+      expect(proxyRes.directGateway).toBe(false)
+      expect(String(proxyRes.wsUrl).startsWith('ws://127.0.0.1:')).toBe(true)
+      expect(String(proxyRes.wsUrl).includes('pt-live')).toBe(false)
+
+      // 3. Pre-rollout 404 degrades gracefully to status: 'unavailable' (never 500)
+      mode = '404'
+      const unavailRes = await (await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'browserLiveStatus', remoteSessionId: 'sess_live', botId: 'agent_1' }),
+      }))).json() as Record<string, any>
+      expect(unavailRes.ok).toBe(true)
+      expect(unavailRes.status).toBe('unavailable')
+
+      // 4. BYOC / AgentBay metadata takeover URL returns inline takeover mode & directTakeoverUrl on /computer
+      sessionMetadata = { agentbay_takeover_url: 'https://takeover.example.com/desktop/sess_live?sig=1' }
+      const byocRes = await (await api.handleAction(new Request('http://localhost/api/qoder-bots/action', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'browserLiveStatus', remoteSessionId: 'sess_live', botId: 'agent_1' }),
+      }))).json() as Record<string, any>
+      expect(byocRes).toEqual({
+        ok: true,
+        status: 'ready',
+        mode: 'takeover',
+        takeoverUrl: 'https://takeover.example.com/desktop/sess_live?sig=1',
+      })
+
+      const compJson = await (await api.handleComputerStatus(
+        new Request('http://localhost/api/qoder-bots/computer?botId=agent_1&includeMessages=0'),
+      )).json() as Record<string, any>
+      expect(compJson.liveStreamSupported).toBe(true)
+      expect(compJson.directTakeoverUrl).toBe('https://takeover.example.com/desktop/sess_live?sig=1')
+    } finally {
+      await liveProxy.close()
+    }
+  })
+})

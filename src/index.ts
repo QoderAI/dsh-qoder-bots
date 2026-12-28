@@ -77,11 +77,12 @@ import {
   type BotWorkspaceStep,
   type EnrichedSessionThreadView,
 } from './bot-workspace.ts'
-import { DEFAULT_BASE_URL, QoderCloudClient, QoderCloudError, type ModelView } from './client.ts'
+import { DEFAULT_BASE_URL, QoderCloudClient, QoderCloudError, type BrowserLiveStatusView, type ModelView } from './client.ts'
 import { COMMAND_NAME, qoderBotCommand, splitCommandArgs } from './command.ts'
 import { DreamManager } from './dreams.ts'
 import { detectRepository, httpsRemote } from './git.ts'
-import { LiveSessionTracker } from './live-tracker.ts'
+import { LiveStreamProxy } from './live-stream-proxy.ts'
+import { directTakeoverUrl, LiveSessionTracker } from './live-tracker.ts'
 import {
   MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
   RoutineManager,
@@ -112,6 +113,7 @@ export {
   DELEGATE_TO_BOT_TOOL,
   DreamManager,
   LiveSessionTracker,
+  LiveStreamProxy,
   MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
   MANAGE_BOT_ROUTINE_TOOL,
   QoderBotAdapter,
@@ -121,6 +123,7 @@ export {
   SelectionRequiredError,
   createBotApiHandlers,
   detectRepository,
+  directTakeoverUrl,
   enrichThreadsFromEvents,
   extractPatToken,
   findBotTemplate,
@@ -144,6 +147,7 @@ export {
   type BotWorkspaceStep,
   type CustomToolHandler,
   type EnrichedSessionThreadView,
+  type BrowserLiveStatusView,
   type ModelView,
 }
 
@@ -585,6 +589,8 @@ export function apply(ctx: Context, config: Config): void {
 
   const dreams = new DreamManager(manager)
   const tracker = new LiveSessionTracker()
+  const liveProxy = new LiveStreamProxy()
+  ctx.effect(() => () => liveProxy.close(), 'qoder-bots:live-stream-proxy')
   const workspace = new BotWorkspaceRunner({
     client,
     manager,
@@ -610,6 +616,7 @@ export function apply(ctx: Context, config: Config): void {
     dreams,
     tracker,
     workspace,
+    liveProxy,
     persist,
     cwd: () => process.cwd(),
   })

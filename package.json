@@ -9,7 +9,7 @@
   "bugs": {
     "url": "https://github.com/QoderAI/dsh-qoder-bots/issues"
   },
-  "version": "0.1.6",
+  "version": "0.1.7",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -94,6 +94,7 @@
     "@deepseek-ai/dsh-tools": "0.2.1-alpha.4",
     "@deepseek-ai/dsh-user-questions": "^0.2.1-alpha.4",
     "@deepseek-ai/schemastery": "3.18.5-alpha.2",
+    "@novnc/novnc": "^1.7.0",
     "@types/node": "^22.10.0",
     "axe-core": "^4.10.3",
     "croner": "^9.1.0",

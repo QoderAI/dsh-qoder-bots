@@ -17,9 +17,10 @@ import { API_BASE_PATH } from './bot-constants.ts'
 import { handleDelegateToBotToolCall } from './bot-handoff.ts'
 import { toBotProfile, type BotManager, type BotSelection } from './bot-manager.ts'
 import { assertSessionOwner, BotWorkspaceRunner } from './bot-workspace.ts'
-import type { QoderCloudClient, SessionView } from './client.ts'
+import { QoderCloudError, type QoderCloudClient, type SessionView } from './client.ts'
 import { compareDream, type DreamManager } from './dreams.ts'
-import { defaultQoderTakeoverUrl, type LiveSessionTracker } from './live-tracker.ts'
+import { LiveStreamProxy } from './live-stream-proxy.ts'
+import { defaultQoderTakeoverUrl, directTakeoverUrl, type LiveSessionTracker } from './live-tracker.ts'
 import type { RoutineManager } from './routines.ts'
 import { BUILTIN_BOT_TEMPLATES } from './templates.ts'
 
@@ -35,6 +36,7 @@ export interface BotApiDeps {
   readonly dreams: DreamManager
   readonly tracker: LiveSessionTracker
   readonly workspace?: BotWorkspaceRunner | undefined
+  readonly liveProxy?: LiveStreamProxy | undefined
   readonly persist: (selection: BotSelection) => Promise<boolean>
   readonly cwd: () => string
 }
@@ -70,6 +72,10 @@ function inferMimeType(filename: string): string {
 export function createBotApiHandlers(deps: BotApiDeps) {
   const signalOf = (req?: Request): AbortSignal => req?.signal ?? AbortSignal.timeout(60_000)
   const resolveBaseURL = (): string => typeof deps.baseURL === 'function' ? deps.baseURL() : deps.baseURL
+  const liveProxy = deps.liveProxy ?? new LiveStreamProxy()
+  // Cache gateway-level 404 ("404 page not found" when /v1 browser/status route is not mounted)
+  // per baseURL for 5 minutes so unmodified gateways never receive repeated 404 probes.
+  const routeUnsupportedUntil = new Map<string, number>()
   const workspace = deps.workspace ?? new BotWorkspaceRunner({
     client: deps.client,
     manager: deps.manager,
@@ -254,9 +260,11 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         p => (remoteSessionId && p.remoteSessionId === remoteSessionId) || (dshSessionId && p.dshSessionId === dshSessionId),
       )
 
+      const inlineTakeover = directTakeoverUrl(remoteSession?.metadata)
       return jsonResponse(200, {
         ok: true,
         configured: true,
+        liveStreamSupported: true,
         executionMode, warnings,
         localWorkingDirectory: deps.cwd(),
         bot: bot ?? null,
@@ -265,7 +273,8 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         environment: environmentDetail,
         startedAt:workspace.startedAt(remoteSessionId),
         slotId: remoteSession?.slot_id ?? null,
-        takeoverUrl: remoteSessionId ? (comp?.takeoverUrl ?? defaultQoderTakeoverUrl(remoteSessionId)) : null,
+        directTakeoverUrl: inlineTakeover ?? null,
+        takeoverUrl: remoteSessionId ? (inlineTakeover ?? comp?.takeoverUrl ?? defaultQoderTakeoverUrl(remoteSessionId)) : null,
         computer: comp ?? null,
         threads,
         messages,
@@ -706,6 +715,101 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           if (!pending || pending.remoteSessionId !== remoteSessionId) throw new Error('审批已失效，请刷新')
           deps.tracker.resolvePendingApproval(toolUseId, { decision, denyMessage })
           return jsonResponse(200, { ok: true, toolUseId, decision })
+        }
+
+        case 'browserLiveStatus': {
+          const remoteSessionId = String(body.remoteSessionId ?? '').trim()
+          const botId = body.botId ? String(body.botId).trim() : ''
+          if (!remoteSessionId) throw new Error('Missing remoteSessionId')
+          const sess = await c.getSession(remoteSessionId, signal)
+          if (botId) {
+            const bot = toBotProfile(await c.getAgent(botId, signal))
+            assertSessionOwner(sess, bot)
+          }
+          const inlineTakeover = directTakeoverUrl(sess.metadata)
+          if (inlineTakeover !== undefined) {
+            return jsonResponse(200, {
+              ok: true,
+              status: 'ready',
+              mode: 'takeover',
+              takeoverUrl: inlineTakeover,
+            })
+          }
+          if (sess.status === 'terminated' || sess.archived_at) {
+            return jsonResponse(200, { ok: true, status: 'terminated' })
+          }
+          const currentBase = resolveBaseURL()
+          const unsupportedExpiry = routeUnsupportedUntil.get(currentBase) ?? 0
+          if (unsupportedExpiry > Date.now()) {
+            return jsonResponse(200, {
+              ok: true,
+              status: 'unavailable',
+              reason: 'gateway_route_not_mounted',
+            })
+          }
+          try {
+            const live = await c.getBrowserLiveStatus(remoteSessionId, signal)
+            routeUnsupportedUntil.delete(currentBase)
+            if (live.status !== 'ready') {
+              return jsonResponse(200, { ok: true, status: live.status || 'not_started' })
+            }
+            const directWs = typeof live.url === 'string' ? live.url.trim() : ''
+            if (directWs.startsWith('wss://') || directWs.startsWith('ws://')) {
+              return jsonResponse(200, {
+                ok: true,
+                status: 'ready',
+                mode: live.mode || 'vnc',
+                wsUrl: directWs,
+                directGateway: true,
+              })
+            }
+            const streamMode = body.streamMode === 'liveview' ? 'liveview' : 'vnc'
+            const localWs = await liveProxy.mintStreamUrl(c.upstreamLivestreamTarget(remoteSessionId, streamMode))
+            return jsonResponse(200, {
+              ok: true,
+              status: 'ready',
+              mode: live.mode || streamMode,
+              wsUrl: localWs,
+              directGateway: false,
+            })
+          } catch (err: unknown) {
+            if (err instanceof QoderCloudError) {
+              if (err.status === 409) {
+                return jsonResponse(200, { ok: true, status: 'not_started' })
+              }
+              if (err.status === 400 || err.status === 404 || err.status === 503) {
+                if (err.status === 404 && /page not found/i.test(err.message)) {
+                  routeUnsupportedUntil.set(currentBase, Date.now() + 5 * 60_000)
+                }
+                return jsonResponse(200, {
+                  ok: true,
+                  status: 'unavailable',
+                  reason: err.message,
+                })
+              }
+            }
+            throw err
+          }
+        }
+
+        case 'keepaliveBrowserLive': {
+          const remoteSessionId = String(body.remoteSessionId ?? '').trim()
+          const botId = body.botId ? String(body.botId).trim() : ''
+          if (!remoteSessionId) throw new Error('Missing remoteSessionId')
+          if (botId) {
+            const [sess, agent] = await Promise.all([
+              c.getSession(remoteSessionId, signal),
+              c.getAgent(botId, signal),
+            ])
+            assertSessionOwner(sess, toBotProfile(agent))
+          }
+          await c.keepaliveBrowserLive(remoteSessionId, signal).catch((err: unknown) => {
+            if (err instanceof QoderCloudError && (err.status === 404 || err.status === 409 || err.status === 503)) {
+              return
+            }
+            throw err
+          })
+          return jsonResponse(200, { ok: true })
         }
 
         default:
