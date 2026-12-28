@@ -725,7 +725,7 @@ export class BotManager {
     const nextSkills = patch.skillIds ?? current.skillIds
     const tpl = current.templateId ? findBotTemplate(current.templateId) : undefined
 
-    const nextMeta: Record<string, string> = {
+    const nextMeta: Record<string, string | null> = {
       ...agent.metadata,
       [BOT_META_FLAG]: 'true',
       [BOT_META_DEFAULT_RUNTIME]: nextRuntime,
@@ -734,17 +734,17 @@ export class BotManager {
     }
     if (patch.dedicatedEnvId !== undefined) {
       if (patch.dedicatedEnvId.trim().length > 0) nextMeta[BOT_META_DEDICATED_ENV_ID] = patch.dedicatedEnvId.trim()
-      else delete nextMeta[BOT_META_DEDICATED_ENV_ID]
+      else nextMeta[BOT_META_DEDICATED_ENV_ID] = null
     }
     if (patch.vaultIds !== undefined) {
       if (nextVaults.length > 0) nextMeta[BOT_META_VAULT_IDS] = nextVaults.join(',')
-      else delete nextMeta[BOT_META_VAULT_IDS]
+      else nextMeta[BOT_META_VAULT_IDS] = null
     }
     if (patch.primarySessionId !== undefined) {
       if (patch.primarySessionId && patch.primarySessionId.trim().length > 0) {
         nextMeta[BOT_META_PRIMARY_SESSION_ID] = patch.primarySessionId.trim()
       } else {
-        delete nextMeta[BOT_META_PRIMARY_SESSION_ID]
+        nextMeta[BOT_META_PRIMARY_SESSION_ID] = null
       }
     }
 
@@ -1055,9 +1055,11 @@ export class BotManager {
     }
 
     const freshAgent = await client.getAgent(targetId, signal)
-    const nextMeta: Record<string, string> = { ...freshAgent.metadata }
-    delete nextMeta[BOT_META_PAUSED]
-    delete nextMeta[BOT_META_PAUSED_ROUTINES]
+    const nextMeta: Record<string, string | null> = {
+      ...freshAgent.metadata,
+      [BOT_META_PAUSED]: null,
+      [BOT_META_PAUSED_ROUTINES]: null,
+    }
     const updated = await client.updateAgent(targetId, {
       ...freshAgent.version !== undefined ? { version: freshAgent.version } : {},
       metadata: nextMeta,

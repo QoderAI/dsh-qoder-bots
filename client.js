@@ -9862,8 +9862,8 @@
           },
           !editing && /* @__PURE__ */ React.createElement("option", { value: "" }, "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF0C\u63A8\u8350\uFF09"),
           editing && form.model && form.model !== "auto" && !dash.models.some((m2) => m2.id === form.model) && /* @__PURE__ */ React.createElement("option", { value: form.model }, form.model, "\uFF08\u5F53\u524D\uFF09"),
-          editing && !dash.models.some((m2) => m2.id === "auto") && /* @__PURE__ */ React.createElement("option", { value: "auto" }, "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF09"),
-          dash.models.map((m2) => /* @__PURE__ */ React.createElement("option", { key: m2.id, value: m2.id }, m2.display_name && m2.display_name !== m2.id ? m2.display_name + " (" + m2.id + ")" : m2.id === "auto" ? "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF09" : m2.id))
+          editing && !dash.models.some((m2) => m2.id === "auto") && /* @__PURE__ */ React.createElement("option", { value: "auto" }, "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF0C\u63A8\u8350\uFF09"),
+          dash.models.filter((m2) => editing || m2.id !== "auto").map((m2) => /* @__PURE__ */ React.createElement("option", { key: m2.id, value: m2.id }, m2.id === "auto" ? "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF0C\u63A8\u8350\uFF09" : m2.display_name && m2.display_name !== m2.id ? m2.display_name + " (" + m2.id + ")" : m2.id))
         )) : editing && /* @__PURE__ */ React.createElement("label", null, "\u6A21\u578B ID", /* @__PURE__ */ React.createElement(
           "input",
           {

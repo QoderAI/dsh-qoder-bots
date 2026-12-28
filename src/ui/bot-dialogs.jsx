@@ -218,17 +218,19 @@ export function botDialogs(React, { Icon, Action, Dialog, Notice }) {
                           <option value={form.model}>{form.model}（当前）</option>
                         )}
                       {editing && !dash.models.some((m) => m.id === 'auto') && (
-                        <option value="auto">Auto（按任务自动路由）</option>
+                        <option value="auto">Auto（按任务自动路由，推荐）</option>
                       )}
-                      {dash.models.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.display_name && m.display_name !== m.id
-                            ? m.display_name + ' (' + m.id + ')'
-                            : m.id === 'auto'
-                              ? 'Auto（按任务自动路由）'
-                              : m.id}
-                        </option>
-                      ))}
+                      {dash.models
+                        .filter((m) => editing || m.id !== 'auto')
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id === 'auto'
+                              ? 'Auto（按任务自动路由，推荐）'
+                              : m.display_name && m.display_name !== m.id
+                                ? m.display_name + ' (' + m.id + ')'
+                                : m.id}
+                          </option>
+                        ))}
                     </select>
                   </label>
                 ) : (
