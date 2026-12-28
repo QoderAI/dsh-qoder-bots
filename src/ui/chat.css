@@ -806,6 +806,12 @@
   min-height: 0;
   border: 0;
 }
+.qb-screen-stage[data-mode='frame'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
 .qb-screen-overlay {
   position: absolute;
   inset: 0;

@@ -73,6 +73,9 @@ export function createBotApiHandlers(deps: BotApiDeps) {
   const signalOf = (req?: Request): AbortSignal => req?.signal ?? AbortSignal.timeout(60_000)
   const resolveBaseURL = (): string => typeof deps.baseURL === 'function' ? deps.baseURL() : deps.baseURL
   const liveProxy = deps.liveProxy ?? new LiveStreamProxy()
+  // Cache gateway-level 404 ("404 page not found" when /v1 browser/status route is not mounted)
+  // per baseURL for 5 minutes so unmodified gateways never receive repeated 404 probes.
+  const routeUnsupportedUntil = new Map<string, number>()
   const workspace = deps.workspace ?? new BotWorkspaceRunner({
     client: deps.client,
     manager: deps.manager,
@@ -735,8 +738,18 @@ export function createBotApiHandlers(deps: BotApiDeps) {
           if (sess.status === 'terminated' || sess.archived_at) {
             return jsonResponse(200, { ok: true, status: 'terminated' })
           }
+          const currentBase = resolveBaseURL()
+          const unsupportedExpiry = routeUnsupportedUntil.get(currentBase) ?? 0
+          if (unsupportedExpiry > Date.now()) {
+            return jsonResponse(200, {
+              ok: true,
+              status: 'unavailable',
+              reason: 'gateway_route_not_mounted',
+            })
+          }
           try {
             const live = await c.getBrowserLiveStatus(remoteSessionId, signal)
+            routeUnsupportedUntil.delete(currentBase)
             if (live.status !== 'ready') {
               return jsonResponse(200, { ok: true, status: live.status || 'not_started' })
             }
@@ -765,6 +778,9 @@ export function createBotApiHandlers(deps: BotApiDeps) {
                 return jsonResponse(200, { ok: true, status: 'not_started' })
               }
               if (err.status === 400 || err.status === 404 || err.status === 503) {
+                if (err.status === 404 && /page not found/i.test(err.message)) {
+                  routeUnsupportedUntil.set(currentBase, Date.now() + 5 * 60_000)
+                }
                 return jsonResponse(200, {
                   ok: true,
                   status: 'unavailable',

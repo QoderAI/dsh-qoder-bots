@@ -1,5 +1,5 @@
 import { getNovncRfb } from 'virtual:novnc-lazy'
-import { apiAction } from './api.js'
+import { apiAction, fileUrl } from './api.js'
 
 const STATUS_POLL_MS = 3000
 const KEEPALIVE_INTERVAL_MS = 60000
@@ -39,17 +39,24 @@ export function makeLiveScreen(React, { Icon }) {
     const [liveMode, setLiveMode] = React.useState(propDirectTakeover ? 'takeover' : 'terminal')
     const [takeoverUrl, setTakeoverUrl] = React.useState(propDirectTakeover)
     const [liveTarget, setLiveTarget] = React.useState(null)
-    const [vncState, setVncState] = React.useState('idle') // idle | checking | connecting | reconnecting | connected | disconnected | error
+    const [vncState, setVncState] = React.useState('idle') // idle | checking | connecting | reconnecting | connected | disconnected | unavailable | error
     const [controlling, setControlling] = React.useState(false)
     const [scaleMode, setScaleMode] = React.useState('fit')
+    const [fallbackView, setFallbackView] = React.useState('auto') // auto | frame | terminal
     const [frameSize, setFrameSize] = React.useState(null)
     const [probeNonce, bumpProbe] = React.useReducer((n) => n + 1, 0)
+
+    const latestFrame = React.useMemo(
+      () => comp?.latestBrowserFrame || (comp?.artifacts || []).find((a) => a.isBrowserFrame) || null,
+      [comp],
+    )
 
     // Sync direct metadata takeover URL immediately when workspace changes.
     React.useEffect(() => {
       reconnectCountRef.current = 0
       setControlling(false)
       setFrameSize(null)
+      setFallbackView('auto')
       if (propDirectTakeover) {
         setTakeoverUrl(propDirectTakeover)
         setLiveMode('takeover')
@@ -107,8 +114,8 @@ export function makeLiveScreen(React, { Icon }) {
             }
             return
           }
-          // unavailable or terminated -> stay cleanly in terminal viewport mode
-          setVncState('idle')
+          // unavailable or terminated -> stop probing this session and stay cleanly in viewport mode
+          setVncState('unavailable')
         } catch {
           if (!disposed) {
             setVncState((cur) => (cur === 'reconnecting' ? 'error' : 'idle'))
@@ -259,6 +266,11 @@ export function makeLiveScreen(React, { Icon }) {
 
     const vncActive = liveMode === 'vnc' && Boolean(liveTarget?.wsUrl || vncState === 'reconnecting' || vncState === 'error')
     const takeoverActive = liveMode === 'takeover' && Boolean(takeoverUrl)
+    const frameActive =
+      !vncActive &&
+      !takeoverActive &&
+      Boolean(latestFrame) &&
+      (fallbackView === 'frame' || (fallbackView === 'auto' && Boolean(latestFrame)))
     const showPopoutLink =
       !problem &&
       consoleUrl.startsWith('https://') &&
@@ -285,9 +297,11 @@ export function makeLiveScreen(React, { Icon }) {
             : vncState === 'error'
               ? '云电脑实时桌面 · 连接中断'
               : '云电脑实时桌面 · 连接中…'
-        : comp?.currentBrowserUrl
-          ? '云电脑浏览器视口 · ' + (label || '就绪')
-          : '云电脑实时视口 · ' + (label || '就绪')
+        : frameActive
+          ? '云电脑画面视口 · ' + (label || '最新回传帧')
+          : comp?.currentBrowserUrl
+            ? '云电脑浏览器视口 · ' + (label || '就绪')
+            : '云电脑实时视口 · ' + (label || '就绪')
 
     const hostLabel = sanitizeHostLabel(env?.name)
     const recentSteps = React.useMemo(() => (events || []).slice(0, 5).reverse(), [events])
@@ -300,6 +314,16 @@ export function makeLiveScreen(React, { Icon }) {
             <strong>{titleText}</strong>
           </div>
           <div className="qb-screen-tools">
+            {!vncActive && !takeoverActive && latestFrame && (
+              <button
+                type="button"
+                data-testid="qoder-screen-mode-btn"
+                onClick={() => setFallbackView(frameActive ? 'terminal' : 'frame')}
+                title={frameActive ? '切换查看云电脑实时终端执行记录' : '切换查看最新云端浏览器画面'}
+              >
+                {frameActive ? '看终端' : '看画面'}
+              </button>
+            )}
             {vncActive && vncState === 'connected' && (
               <>
                 <button
@@ -346,9 +370,9 @@ export function makeLiveScreen(React, { Icon }) {
                 target="_blank"
                 href={takeoverUrl || consoleUrl}
                 rel="noreferrer"
-                title="在新浏览器标签页打开云端画面"
+                title="在 Qoder 控制台新标签页打开实时云电脑桌面并人工接管"
               >
-                新窗口 <Icon name="ExternalLink" size={12} />
+                {vncActive || takeoverActive ? '新窗口' : '控制台接管'} <Icon name="ExternalLink" size={12} />
               </a>
             )}
           </div>
@@ -393,6 +417,13 @@ export function makeLiveScreen(React, { Icon }) {
                 </span>
               </div>
             )}
+          </div>
+        ) : frameActive ? (
+          <div className="qb-screen-stage" data-mode="frame" data-testid="qoder-screen-browser-frame">
+            <img
+              src={fileUrl(latestFrame.fileId, latestFrame.filename, true)}
+              alt={latestFrame.filename || '云电脑浏览器画面'}
+            />
           </div>
         ) : (
           <div className="qb-screen-terminal" data-testid="qoder-terminal-screen">
