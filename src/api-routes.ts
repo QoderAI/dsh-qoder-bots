@@ -14,6 +14,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { API_BASE_PATH } from './bot-constants.ts'
+import { handleDelegateToBotToolCall } from './bot-handoff.ts'
 import { toBotProfile, type BotManager, type BotSelection } from './bot-manager.ts'
 import { assertSessionOwner, BotWorkspaceRunner } from './bot-workspace.ts'
 import type { QoderCloudClient, SessionView } from './client.ts'
@@ -77,7 +78,12 @@ export function createBotApiHandlers(deps: BotApiDeps) {
     customToolHandler: async (call, sig) => {
       const c = await deps.client()
       if (typeof c === 'string') return { text: c, isError: true }
-      return deps.routines.handleCustomToolCall(c, call, deps.cwd(), sig)
+      return (await deps.routines.handleCustomToolCall(c, call, deps.cwd(), sig))
+        ?? (await handleDelegateToBotToolCall(c, call, {
+          manager: deps.manager,
+          tracker: deps.tracker,
+          toolConfirmation: 'allow',
+        }, sig))
     },
   })
 
@@ -93,6 +99,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         baseURL: resolveBaseURL(),
         activeSelection: selection,
         templates: BUILTIN_BOT_TEMPLATES,
+        models: [],
         environments: [],
         bots: [],
         routines: [],
@@ -108,7 +115,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
     try {
       const warnings: string[] = []
       const failed = <T>(name: string, fallback: T) => () => { warnings.push(name); return fallback }
-      const [envsRes, bots, routines, inboxRes, dreamsRes, skillsRes, vaultsRes] = await Promise.all([
+      const [envsRes, bots, routines, inboxRes, dreamsRes, skillsRes, vaultsRes, modelsRes] = await Promise.all([
         c.listEnvironments(signal).catch(failed('云电脑',{data:[]})),
         deps.manager.listBots(c, signal),
         deps.routines.listRoutines(c, undefined, signal).catch(failed('定时任务',[])),
@@ -116,6 +123,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         c.listDreams(15, signal).catch(failed('整理记录',{data:[]})),
         c.listSkills(signal).catch(failed('技能',{data:[]})),
         c.listVaults(signal).catch(failed('凭证库',{data:[]})),
+        deps.manager.fetchAvailableModels(c, signal),
       ])
 
       const managedBots = bots.filter(b => b.isManagedBot)
@@ -143,6 +151,7 @@ export function createBotApiHandlers(deps: BotApiDeps) {
         baseURL: resolveBaseURL(),
         activeSelection: deps.manager.currentSelection(),
         templates: BUILTIN_BOT_TEMPLATES,
+        models: modelsRes.filter(m => m.is_enabled !== false),
         environments: envsRes.data.filter(e => !e.archived_at),
         bots: managedBots, warnings,
         allAgentsCount: bots.length,
@@ -398,6 +407,20 @@ export function createBotApiHandlers(deps: BotApiDeps) {
             skillIds: Array.isArray(body.skillIds) ? body.skillIds.map(String) : undefined,
           }, signal)
           return jsonResponse(200, { ok: true, bot: updated })
+        }
+
+        case 'pauseBot':
+        case 'resumeBot': {
+          const botId = String(body.botId ?? '').trim()
+          if (!botId) throw new Error('请选择 Bot')
+          const out = await deps.manager.setBotPaused(
+            c,
+            botId,
+            action === 'pauseBot',
+            { interruptSession: sid => workspace.interrupt(sid, signal).catch(() => {}) },
+            signal,
+          )
+          return jsonResponse(200, { ok: true, ...out })
         }
 
         case 'archiveBot': {

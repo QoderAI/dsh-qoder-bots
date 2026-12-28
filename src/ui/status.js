@@ -56,6 +56,7 @@ export function connectionLabel(dash, bot, view, error, sending, online = true) 
   if (!dash) return '连接中'
   if (!dash.configured || view?.configured === false) return '未配置凭证'
   if (!bot) return '未选择 Bot'
+  if (bot.paused) return '已暂停'
   if (!view) return '读取中'
   const status = taskStatus(view)
   if (status === 'terminated') return '已结束'
@@ -72,14 +73,24 @@ export function connectionLabel(dash, bot, view, error, sending, online = true) 
   return view.remoteSession.status === 'idle' ? '空闲' : '状态未知'
 }
 
-export function connectionTone(dash, view, status, error, online = true) {
+export function connectionTone(dash, view, status, error, online = true, bot = null) {
   if (!online || error) return 'failed'
   if (!dash || !dash.configured || view?.configured === false) return 'offline'
+  if (bot?.paused) return 'paused'
   return status || 'idle'
 }
 
 // The open session has a fresher snapshot than the global dashboard.
 export function rosterSummary(bot, live, view, label) {
+  if (bot?.paused) {
+    return {
+      approval: false,
+      busy: false,
+      paused: true,
+      title: '已暂停（进行中任务与定时跟进已停止）',
+      label: '已暂停',
+    }
+  }
   const others = live.filter(
     (c) =>
       c.botId === bot.id &&

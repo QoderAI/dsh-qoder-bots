@@ -318,7 +318,18 @@ export async function startMockQoder(options: {
         if (body.tools !== undefined) found.tools = body.tools ?? []
         if ((body as any).skills !== undefined) (found as any).skills = (body as any).skills ?? []
         if (body.multiagent !== undefined) found.multiagent = body.multiagent
-        if (body.metadata !== undefined) found.metadata = body.metadata ?? {}
+        if (body.metadata !== undefined) {
+          if (body.metadata === null) {
+            found.metadata = {}
+          } else {
+            const merged: Record<string, string> = { ...(found.metadata ?? {}) }
+            for (const [k, v] of Object.entries(body.metadata)) {
+              if (v === null) delete merged[k]
+              else if (v !== undefined) merged[k] = String(v)
+            }
+            found.metadata = merged
+          }
+        }
         found.version = (found.version ?? 1) + 1
         return json(200, found)
       }

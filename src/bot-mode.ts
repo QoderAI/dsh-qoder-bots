@@ -441,6 +441,12 @@ export class QoderBotAdapter extends LlmAdapter {
     } catch (error: unknown) {
       throw toLlmError(error, 'Qoder Bot target resolution')
     }
+    if (target.bot.paused) {
+      throw new LlmError(
+        `Qoder Bots: bot "${target.bot.name}" is paused — resume it in the Bots workbench or with \`/qoder-bot resume ${target.bot.name}\``,
+        'BOT_PAUSED',
+      )
+    }
 
     // "A Computer of Its Own": reuse the Bot's persistent Cloud Computer (`primarySessionId`)
     // whenever it is alive (`idle` / `running` / `rescheduling`)!

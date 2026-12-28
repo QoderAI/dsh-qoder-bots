@@ -215,6 +215,14 @@ module.exports = async function studioFlows(browser, openBots, folder) {
         if (actions.filter((a) => a.action === 'readMemoryVersion').length === 1)
           return route.fulfill({ status: 503, json: { ok: false, error: '模拟暂时不可用' } })
         return data({ content: '原始版本' })
+      case 'pauseBot':
+      case 'resumeBot': {
+        const bot = bots.find((b) => b.id === body.botId)
+        bot.paused = body.action === 'pauseBot'
+        bot.version = (bot.version || 1) + 1
+        if (boundBot && boundBot.id === bot.id) boundBot = { ...boundBot, paused: bot.paused, version: bot.version }
+        return data({ bot, cancelledSessionIds: [], pausedRoutineIds: [], resumedRoutineIds: [] })
+      }
       case 'updateBot': {
         const bot = bots.find((b) => b.id === body.botId)
         if (boundBot && bot.id === boundBot.id) {

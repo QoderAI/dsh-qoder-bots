@@ -452,7 +452,7 @@
   });
 
   // src/ui/studio.css
-  var studio_default = "/* 48px toolbar above a 228px rail, fluid workspace and 8px outer gutter. */\n.qb,\n.qb-confirm {\n  --surface: var(--dsw-alias-bg-base, Canvas);\n  --ink: var(--dsw-alias-label-primary, CanvasText);\n  --accent: color-mix(in srgb, #3a78ec 72%, var(--ink));\n  --solid: #2457be;\n  --muted: color-mix(in srgb, var(--ink) 74%, var(--surface));\n  --line: color-mix(in srgb, var(--ink) 16%, var(--surface));\n  --rule: color-mix(in srgb, var(--ink) 10%, var(--surface));\n  --soft: color-mix(in srgb, var(--ink) 6%, var(--surface));\n  --frame: color-mix(in srgb, #7185ad 10%, var(--surface));\n  --tint: color-mix(in srgb, var(--solid) 11%, var(--surface));\n  --danger: color-mix(in srgb, #db3737 82%, var(--ink));\n  --green: color-mix(in srgb, #138568 85%, var(--ink));\n  --amber: color-mix(in srgb, #c56a04 78%, var(--ink));\n  color: var(--ink);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1.55;\n  text-align: start;\n  overflow-wrap: anywhere;\n  accent-color: var(--solid);\n  box-sizing: border-box;\n}\n.qb {\n  height: 100%;\n  width: 100%;\n  isolation: isolate;\n  container: studio / inline-size;\n  display: flex;\n  flex-direction: column;\n  background: var(--frame);\n  overflow: hidden;\n}\n.qb *,\n.qb *::before,\n.qb *::after,\n.qb-confirm * {\n  box-sizing: border-box;\n}\n.qb :where(h1, h2, h3, p, pre, ol, ul, fieldset) {\n  margin: 0;\n}\n.qb :where(h1, h2, h3, b, strong) {\n  font-weight: 600;\n  color: inherit;\n}\n.qb h2 {\n  font-size: 19px;\n  line-height: 1.4;\n  letter-spacing: -0.02em;\n}\n.qb h3 {\n  font-size: 14px;\n  line-height: 1.45;\n}\n.qb small,\n.qb .qb-muted {\n  color: var(--muted);\n  font-size: 12px;\n}\n.qb :is(pre, code, kbd) {\n  font-family: ui-monospace, monospace;\n}\n.qb svg {\n  flex: none;\n  display: inline-block;\n  vertical-align: middle;\n}\n.qb :where(button, select, input, textarea),\n.qb-confirm button,\n.qb .qb-attach,\n.qb .qb-link-btn {\n  font: inherit;\n  line-height: 1.45;\n  color: inherit;\n  font-size: 13px;\n  border-radius: 8px;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  padding: 7px 10px;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb input:not([type='checkbox'], [type='radio'], [type='file']),\n.qb select {\n  min-height: 35px;\n}\n.qb :is(input, textarea)::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.qb textarea {\n  resize: vertical;\n  line-height: 1.65;\n}\n.qb input[type='checkbox'],\n.qb input[type='radio'] {\n  width: 16px;\n  height: 16px;\n  flex: none;\n  margin: 0;\n  cursor: pointer;\n}\n.qb button,\n.qb-select,\n.qb-confirm button,\n.qb .qb-attach,\n.qb .qb-link-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  font-weight: 500;\n  cursor: pointer;\n  min-height: 32px;\n  line-height: 1.4;\n  padding: 6px 10px;\n  white-space: normal;\n  text-align: center;\n}\n.qb button,\n.qb a,\n.qb-attach {\n  transition:\n    background-color 0.14s,\n    color 0.14s,\n    border-color 0.14s;\n}\n.qb button:disabled,\n.qb :is(input, textarea, select):disabled {\n  cursor: not-allowed;\n  opacity: 0.52;\n}\n.qb button:not(:disabled):hover,\n.qb .qb-attach:hover,\n.qb .qb-link-btn:not(.qb-primary):hover,\n.qb-confirm button:hover {\n  background: var(--soft);\n  border-color: color-mix(in srgb, var(--ink) 22%, var(--surface));\n}\n.qb a.qb-link-btn:hover {\n  text-decoration: none;\n}\n.qb .qb-token-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.qb .qb-token-row > input {\n  flex: 1;\n  min-width: 0;\n}\n.qb .qb-auth-steps {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  padding: 10px 12px;\n  border-radius: 9px;\n  background: var(--soft);\n  border: 1px solid var(--line);\n}\n.qb .qb-auth-steps > small {\n  line-height: 1.55;\n}\n.qb :is(button, input, select, textarea, summary, a, div, section):focus-visible,\n.qb .qb-attach:focus-within,\n.qb-confirm button:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: -2px;\n}\n.qb .qb-primary,\n.qb .qb-primary:hover:not(:disabled) {\n  color: white;\n  background: var(--solid);\n  border-color: transparent;\n}\n.qb .qb-primary:hover:not(:disabled) {\n  background: #204ba4;\n}\n.qb .qb-danger {\n  color: var(--danger);\n}\n.qb .qb-quiet,\n.qb .qb-icon {\n  border-color: transparent;\n  background: transparent;\n}\n.qb .qb-icon {\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  flex: none;\n  color: var(--muted);\n}\n.qb :is(.qb-quiet, .qb-icon):not(:disabled):hover {\n  background: var(--rule);\n  color: var(--ink);\n  border-color: transparent;\n}\n.qb .qb-row,\n.qb .qb-between {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n.qb .qb-between {\n  justify-content: space-between;\n}\n.qb a {\n  color: var(--accent);\n  text-decoration: none;\n  cursor: pointer;\n}\n.qb a:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.qb summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.qb :is(.qb-search, .qb-quick) {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  border: 1px solid var(--line);\n  border-radius: 9px;\n  padding: 0 10px;\n  background: var(--surface);\n  color: var(--muted);\n  min-width: 0;\n  max-width: 100%;\n  font-size: 13px;\n}\n.qb .qb-search input[type='search'] {\n  min-width: 0;\n  width: 100%;\n  color: var(--ink);\n  background: transparent;\n  outline: none;\n  border: none;\n  padding: 6px 0;\n}\n.qb .qb-search:focus-within {\n  outline: 2px solid var(--accent);\n  outline-offset: -1px;\n}\n.qb .qb-notice {\n  margin: 8px 16px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: var(--tint);\n  border-radius: 9px;\n  padding: 8px 12px;\n  font-size: 13px;\n  max-height: 28vh;\n  overflow: auto;\n  flex: none;\n}\n.qb .qb-notice > span {\n  flex: 1;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.qb .qb-error {\n  color: var(--danger);\n  background: color-mix(in srgb, #e86955 9%, var(--surface));\n}\n.qb .qb-blank {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  text-align: center;\n  gap: 10px;\n  flex-direction: column;\n  margin: auto;\n  padding: 40px 20px;\n  max-width: 440px;\n}\n.qb .qb-blank > svg {\n  color: var(--muted);\n}\n.qb .qb-blank strong {\n  font-size: 16px;\n}\n.qb .qb-blank p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  flex: 0 0 48px;\n  padding: 0 12px;\n  padding-inline-start: calc(12px + var(--dsh-frame-leading-clearance, 0px));\n}\n.qb-brand {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 15px;\n  font-weight: 650;\n  letter-spacing: -0.025em;\n}\n.qb-brand svg {\n  color: var(--accent);\n}\n.qb h1.qb-active {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  max-width: 25%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  padding-left: 12px;\n  border-left: 1px solid var(--line);\n}\n.qb-state,\n.qb-dot {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 12px;\n  color: var(--muted);\n  white-space: nowrap;\n}\n.qb-state::before,\n.qb-dot::before {\n  content: '';\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  flex: none;\n}\n.qb [data-state='running'],\n.qb [data-state='active'],\n.qb [data-state='rescheduling'] {\n  color: var(--green);\n}\n.qb [data-state='needs_approval'] {\n  color: var(--amber);\n}\n.qb [data-state='failed'] {\n  color: var(--danger);\n}\n.qb [data-state='offline'] {\n  color: var(--muted);\n}\n.qb .qb-quick {\n  width: clamp(180px, 26%, 360px);\n  margin-inline: auto;\n  justify-content: flex-start;\n  font-size: 12px;\n  flex: none;\n  font-weight: 400;\n}\n.qb kbd {\n  font: inherit;\n  font-size: 11px;\n  white-space: nowrap;\n  margin-left: auto;\n}\n.qb .qb-computer-toggle {\n  flex: none;\n  min-height: 32px;\n  padding: 5px 11px;\n  white-space: nowrap;\n}\n.qb .qb-computer-toggle[aria-expanded='true'] {\n  color: var(--accent);\n  background: var(--tint);\n  border-color: color-mix(in srgb, var(--accent) 26%, var(--surface));\n}\n.qb .qb-computer-toggle[aria-expanded='true']:hover {\n  background: color-mix(in srgb, var(--solid) 13%, var(--surface));\n}\n.qb main[hidden] {\n  display: none;\n}\n.qb-body,\n.qb-content {\n  display: flex;\n  min-height: 0;\n  flex: 1;\n  min-width: 0;\n}\n.qb-body {\n  padding: 0 8px 8px;\n  gap: 8px;\n}\n.qb-sheet {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  border-radius: 16px;\n  overflow: hidden;\n}\n.qb main {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n  flex: 1;\n  overflow: auto;\n  container: workspace / inline-size;\n}\n.qb .qb-nav,\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 20px;\n}\n.qb .qb-nav {\n  padding-inline: 22px 12px;\n  justify-content: space-between;\n  gap: 8px;\n  border-bottom: 1px solid var(--rule);\n}\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  flex: 0 1 auto;\n  overflow-x: auto;\n  scrollbar-width: none;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb .qb-nav > div button,\n.qb .qb-tabs button {\n  position: relative;\n  border: 0;\n  background: transparent;\n  padding: 0 2px;\n  min-height: 46px;\n  border-radius: 0;\n  flex: none;\n  color: var(--muted);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true']) {\n  color: var(--ink);\n  font-weight: 600;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true'])::after {\n  content: '';\n  position: absolute;\n  inset: auto 0 0;\n  height: 2px;\n  background: var(--solid);\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:not(:disabled):hover {\n  background: transparent;\n  color: var(--ink);\n}\n.qb .qb-count {\n  background: var(--rule);\n  color: var(--ink);\n  padding: 1px 5px;\n  border-radius: 6px;\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n}\n.qb-rail {\n  width: 220px;\n  flex: none;\n  min-height: 0;\n}\n.qb-roster {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  gap: 12px;\n  padding: 5px 4px 2px;\n}\n.qb-rail-scroll {\n  min-height: 0;\n  overflow: auto;\n  flex: 1;\n  scrollbar-width: thin;\n}\n.qb-roster-top,\n.qb-rail-title {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 2px;\n}\n.qb .qb-roster button {\n  border: none;\n  background: transparent;\n  min-height: 34px;\n  gap: 8px;\n  font-size: 13px;\n  text-align: left;\n  padding: 7px 9px;\n}\n.qb .qb-roster button:not(:disabled):hover,\n.qb .qb-roster button[aria-current='true'] {\n  background: var(--rule);\n}\n.qb .qb-roster-top button:last-child {\n  background: var(--surface);\n  border: 1px solid var(--line);\n  gap: 4px;\n}\n.qb-rail-title {\n  padding: 0 3px 1px 9px;\n  margin-top: 14px;\n}\n.qb-rail-title:first-child {\n  margin-top: 0;\n}\n.qb .qb-rail-title h2,\n.qb .qb-rail-title button {\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--muted);\n}\n.qb .qb-rail-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  justify-content: flex-start;\n  gap: 9px;\n  margin: 2px 0;\n}\n.qb .qb-rail-item svg,\n.qb .qb-env svg {\n  color: var(--muted);\n}\n.qb .qb-rail-item[aria-current='true'] {\n  font-weight: 600;\n}\n.qb .qb-rail-item[aria-current='true'] svg {\n  color: var(--accent);\n}\n.qb-rail-item span:first-of-type,\n.qb-env b,\n.qb .qb-shots > span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  min-width: 0;\n}\n.qb .qb-running {\n  color: var(--green);\n  margin-left: auto;\n  font-size: 11px;\n  flex: none;\n}\n.qb .qb-rail-info {\n  display: block;\n  padding: 10px;\n}\n.qb .qb-all-tasks {\n  color: var(--muted);\n}\n.qb .qb-env {\n  justify-content: flex-start;\n  width: 100%;\n  min-width: 0;\n}\n.qb-env span {\n  display: grid;\n  flex: 1;\n  gap: 2px;\n  min-width: 0;\n}\n.qb .qb-env b {\n  font-weight: 500;\n}\n.qb.qb-portal {\n  display: contents;\n}\n.qb dialog,\n.qb-confirm {\n  -webkit-app-region: no-drag;\n  color: var(--ink);\n  background: var(--surface);\n  border-radius: 16px;\n  border: 1px solid var(--line);\n  margin: auto;\n  max-width: min(94vw, 880px);\n  max-height: 90dvh;\n  padding: 18px;\n  overscroll-behavior: contain;\n}\n.qb dialog::backdrop,\n.qb-confirm::backdrop {\n  background: rgb(12 21 38 / 36%);\n}\n.qb .qb-modal[open] {\n  width: min(560px, 94vw);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  padding: 0;\n}\n.qb-modal > header,\n.qb-modal footer {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  padding: 14px 20px;\n  gap: 10px;\n  flex: none;\n}\n.qb-modal footer {\n  border-top: 1px solid var(--rule);\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n.qb-modal form,\n.qb-modal-body {\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n}\n.qb-modal-body {\n  gap: 16px;\n  overflow: auto;\n  padding: 4px 20px 22px;\n}\n.qb-modal-body > p,\n.qb-confirm p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-confirm {\n  width: 390px;\n  padding: 22px;\n}\n.qb-confirm strong {\n  font-size: 16px;\n}\n.qb-confirm p {\n  margin: 10px 0 22px;\n}\n.qb-confirm button {\n  margin-right: 8px;\n}\n.qb-confirm button:last-child {\n  background: #b42832;\n  color: white;\n}\n.qb .qb-drawer[open] {\n  height: 100dvh;\n  max-height: 100dvh;\n  width: min(320px, 92vw);\n  margin: 0 auto 0 0;\n  border-radius: 0;\n  background: var(--frame);\n}\n.qb-drawer .qb-roster {\n  padding: 0 14px 12px;\n}\n.qb .qb-palette[open] {\n  margin-top: 10dvh;\n  max-height: 75dvh;\n  padding-bottom: 10px;\n}\n.qb-palette > .qb-search {\n  margin: 0 18px 10px;\n  flex: none;\n}\n.qb-palette [role='listbox'],\n.qb-env-list {\n  overflow: auto;\n  padding: 0 10px;\n  max-height: 54dvh;\n}\n.qb-palette button[role='option'],\n.qb-env-list button {\n  width: 100%;\n  justify-content: flex-start;\n  gap: 10px;\n  padding: 10px;\n  border: 0;\n  text-align: left;\n}\n.qb-palette button[aria-selected='true'],\n.qb-env-list button[aria-pressed='true'] {\n  background: var(--tint);\n}\n.qb-palette small,\n.qb-env-list button > svg:last-child {\n  margin-left: auto;\n  flex: none;\n}\n.qb-env-list h3 {\n  padding: 12px 0 4px;\n}\n.qb-env-list small {\n  display: block;\n}\n@container studio (max-width:950px) {\n  .qb .qb-quick {\n    width: 32px;\n    padding: 0;\n    justify-content: center;\n    margin-inline: auto 0;\n  }\n  .qb-quick span,\n  .qb-quick kbd {\n    display: none;\n  }\n}\n@container studio (max-width:660px) {\n  .qb-body {\n    padding: 0;\n    gap: 0;\n  }\n  .qb-sheet {\n    border: 0;\n    border-radius: 0;\n  }\n  .qb .qb-nav {\n    padding-inline: 14px 10px;\n  }\n  .qb .qb-nav > div {\n    gap: 15px;\n  }\n  .qb-nav > div svg,\n  .qb-brand {\n    display: none;\n  }\n  .qb-toolbar {\n    gap: 6px;\n  }\n  .qb h1.qb-active {\n    font-size: 15px;\n    max-width: none;\n    border-left: 0;\n    padding-left: 0;\n  }\n  .qb .qb-computer-toggle {\n    padding-inline: 8px;\n    font-size: 12px;\n  }\n  .qb .qb-toolbar button {\n    min-height: 32px;\n  }\n}\n@container studio (max-width:390px) {\n  .qb .qb-nav > div {\n    gap: 10px;\n  }\n  .qb .qb-nav button {\n    font-size: 12px;\n  }\n  .qb-nav .qb-count,\n  .qb-state::before {\n    display: none;\n  }\n  .qb-state {\n    max-width: 65px;\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n}\n@media (pointer: coarse) {\n  .qb .qb-icon,\n  .qb .qb-toolbar .qb-quick {\n    min-width: 40px;\n    min-height: 40px;\n  }\n  .qb .qb-toolbar .qb-computer-toggle,\n  .qb .qb-rail-item,\n  .qb .qb-attach,\n  .qb .qb-tabs button,\n  .qb .qb-message-tools button {\n    min-height: 40px;\n  }\n  .qb .qb-task-actions .qb-icon {\n    min-width: 38px;\n  }\n  .qb .qb-modal :is(input:not([type='checkbox']), select, textarea),\n  .qb .qb-composer textarea {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .qb button,\n  .qb a,\n  .qb .qb-attach {\n    transition: none;\n  }\n}\n";
+  var studio_default = "/* 48px toolbar above a 228px rail, fluid workspace and 8px outer gutter. */\n.qb,\n.qb-confirm {\n  --surface: var(--dsw-alias-bg-base, Canvas);\n  --ink: var(--dsw-alias-label-primary, CanvasText);\n  --accent: color-mix(in srgb, #3a78ec 72%, var(--ink));\n  --solid: #2457be;\n  --muted: color-mix(in srgb, var(--ink) 74%, var(--surface));\n  --line: color-mix(in srgb, var(--ink) 16%, var(--surface));\n  --rule: color-mix(in srgb, var(--ink) 10%, var(--surface));\n  --soft: color-mix(in srgb, var(--ink) 6%, var(--surface));\n  --frame: color-mix(in srgb, #7185ad 10%, var(--surface));\n  --tint: color-mix(in srgb, var(--solid) 11%, var(--surface));\n  --danger: color-mix(in srgb, #db3737 82%, var(--ink));\n  --green: color-mix(in srgb, #138568 85%, var(--ink));\n  --amber: color-mix(in srgb, #c56a04 78%, var(--ink));\n  color: var(--ink);\n  font: inherit;\n  font-size: 14px;\n  line-height: 1.55;\n  text-align: start;\n  overflow-wrap: anywhere;\n  accent-color: var(--solid);\n  box-sizing: border-box;\n}\n.qb {\n  height: 100%;\n  width: 100%;\n  isolation: isolate;\n  container: studio / inline-size;\n  display: flex;\n  flex-direction: column;\n  background: var(--frame);\n  overflow: hidden;\n}\n.qb *,\n.qb *::before,\n.qb *::after,\n.qb-confirm * {\n  box-sizing: border-box;\n}\n.qb :where(h1, h2, h3, p, pre, ol, ul, fieldset) {\n  margin: 0;\n}\n.qb :where(h1, h2, h3, b, strong) {\n  font-weight: 600;\n  color: inherit;\n}\n.qb h2 {\n  font-size: 19px;\n  line-height: 1.4;\n  letter-spacing: -0.02em;\n}\n.qb h3 {\n  font-size: 14px;\n  line-height: 1.45;\n}\n.qb small,\n.qb .qb-muted {\n  color: var(--muted);\n  font-size: 12px;\n}\n.qb :is(pre, code, kbd) {\n  font-family: ui-monospace, monospace;\n}\n.qb svg {\n  flex: none;\n  display: inline-block;\n  vertical-align: middle;\n}\n.qb :where(button, select, input, textarea),\n.qb-confirm button,\n.qb .qb-attach,\n.qb .qb-link-btn {\n  font: inherit;\n  line-height: 1.45;\n  color: inherit;\n  font-size: 13px;\n  border-radius: 8px;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  padding: 7px 10px;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb input:not([type='checkbox'], [type='radio'], [type='file']),\n.qb select {\n  min-height: 35px;\n}\n.qb :is(input, textarea)::placeholder {\n  color: var(--muted);\n  opacity: 1;\n}\n.qb textarea {\n  resize: vertical;\n  line-height: 1.65;\n}\n.qb input[type='checkbox'],\n.qb input[type='radio'] {\n  width: 16px;\n  height: 16px;\n  flex: none;\n  margin: 0;\n  cursor: pointer;\n}\n.qb button,\n.qb-select,\n.qb-confirm button,\n.qb .qb-attach,\n.qb .qb-link-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  font-weight: 500;\n  cursor: pointer;\n  min-height: 32px;\n  line-height: 1.4;\n  padding: 6px 10px;\n  white-space: normal;\n  text-align: center;\n}\n.qb button,\n.qb a,\n.qb-attach {\n  transition:\n    background-color 0.14s,\n    color 0.14s,\n    border-color 0.14s;\n}\n.qb button:disabled,\n.qb :is(input, textarea, select):disabled {\n  cursor: not-allowed;\n  opacity: 0.52;\n}\n.qb button:not(:disabled):hover,\n.qb .qb-attach:hover,\n.qb .qb-link-btn:not(.qb-primary):hover,\n.qb-confirm button:hover {\n  background: var(--soft);\n  border-color: color-mix(in srgb, var(--ink) 22%, var(--surface));\n}\n.qb a.qb-link-btn:hover {\n  text-decoration: none;\n}\n.qb .qb-token-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.qb .qb-token-row > input {\n  flex: 1;\n  min-width: 0;\n}\n.qb .qb-auth-steps {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  padding: 10px 12px;\n  border-radius: 9px;\n  background: var(--soft);\n  border: 1px solid var(--line);\n}\n.qb .qb-auth-steps > small {\n  line-height: 1.55;\n}\n.qb :is(button, input, select, textarea, summary, a, div, section):focus-visible,\n.qb .qb-attach:focus-within,\n.qb-confirm button:focus-visible {\n  outline: 2px solid var(--accent);\n  outline-offset: -2px;\n}\n.qb .qb-primary,\n.qb .qb-primary:hover:not(:disabled) {\n  color: white;\n  background: var(--solid);\n  border-color: transparent;\n}\n.qb .qb-primary:hover:not(:disabled) {\n  background: #204ba4;\n}\n.qb .qb-danger {\n  color: var(--danger);\n}\n.qb .qb-quiet,\n.qb .qb-icon {\n  border-color: transparent;\n  background: transparent;\n}\n.qb .qb-icon {\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  flex: none;\n  color: var(--muted);\n}\n.qb :is(.qb-quiet, .qb-icon):not(:disabled):hover {\n  background: var(--rule);\n  color: var(--ink);\n  border-color: transparent;\n}\n.qb .qb-row,\n.qb .qb-between {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n.qb .qb-between {\n  justify-content: space-between;\n}\n.qb a {\n  color: var(--accent);\n  text-decoration: none;\n  cursor: pointer;\n}\n.qb a:hover {\n  text-decoration: underline;\n  text-underline-offset: 3px;\n}\n.qb summary {\n  cursor: pointer;\n  padding: 5px 0;\n}\n.qb :is(.qb-search, .qb-quick) {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  border: 1px solid var(--line);\n  border-radius: 9px;\n  padding: 0 10px;\n  background: var(--surface);\n  color: var(--muted);\n  min-width: 0;\n  max-width: 100%;\n  font-size: 13px;\n}\n.qb .qb-search input[type='search'] {\n  min-width: 0;\n  width: 100%;\n  color: var(--ink);\n  background: transparent;\n  outline: none;\n  border: none;\n  padding: 6px 0;\n}\n.qb .qb-search:focus-within {\n  outline: 2px solid var(--accent);\n  outline-offset: -1px;\n}\n.qb .qb-notice {\n  margin: 8px 16px;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  background: var(--tint);\n  border-radius: 9px;\n  padding: 8px 12px;\n  font-size: 13px;\n  max-height: 28vh;\n  overflow: auto;\n  flex: none;\n}\n.qb .qb-notice > span {\n  flex: 1;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.qb .qb-error {\n  color: var(--danger);\n  background: color-mix(in srgb, #e86955 9%, var(--surface));\n}\n.qb .qb-blank {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  text-align: center;\n  gap: 10px;\n  flex-direction: column;\n  margin: auto;\n  padding: 40px 20px;\n  max-width: 440px;\n}\n.qb .qb-blank > svg {\n  color: var(--muted);\n}\n.qb .qb-blank strong {\n  font-size: 16px;\n}\n.qb .qb-blank p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  flex: 0 0 48px;\n  padding: 0 12px;\n  padding-inline-start: calc(12px + var(--dsh-frame-leading-clearance, 0px));\n}\n.qb-brand {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  font-size: 15px;\n  font-weight: 650;\n  letter-spacing: -0.025em;\n}\n.qb-brand svg {\n  color: var(--accent);\n}\n.qb h1.qb-active {\n  margin: 0;\n  font-size: 16px;\n  font-weight: 600;\n  max-width: 25%;\n  min-width: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  padding-left: 12px;\n  border-left: 1px solid var(--line);\n}\n.qb-state,\n.qb-dot {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: 12px;\n  color: var(--muted);\n  white-space: nowrap;\n}\n.qb-state::before,\n.qb-dot::before {\n  content: '';\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: currentColor;\n  flex: none;\n}\n.qb [data-state='running'],\n.qb [data-state='active'],\n.qb [data-state='rescheduling'] {\n  color: var(--green);\n}\n.qb [data-state='needs_approval'],\n.qb [data-state='paused'] {\n  color: var(--amber);\n}\n.qb [data-state='failed'] {\n  color: var(--danger);\n}\n.qb [data-state='offline'] {\n  color: var(--muted);\n}\n.qb .qb-quick {\n  width: clamp(180px, 26%, 360px);\n  margin-inline: auto;\n  justify-content: flex-start;\n  font-size: 12px;\n  flex: none;\n  font-weight: 400;\n}\n.qb kbd {\n  font: inherit;\n  font-size: 11px;\n  white-space: nowrap;\n  margin-left: auto;\n}\n.qb .qb-computer-toggle {\n  flex: none;\n  min-height: 32px;\n  padding: 5px 11px;\n  white-space: nowrap;\n}\n.qb .qb-computer-toggle[aria-expanded='true'] {\n  color: var(--accent);\n  background: var(--tint);\n  border-color: color-mix(in srgb, var(--accent) 26%, var(--surface));\n}\n.qb .qb-computer-toggle[aria-expanded='true']:hover {\n  background: color-mix(in srgb, var(--solid) 13%, var(--surface));\n}\n.qb main[hidden] {\n  display: none;\n}\n.qb-body,\n.qb-content {\n  display: flex;\n  min-height: 0;\n  flex: 1;\n  min-width: 0;\n}\n.qb-body {\n  padding: 0 8px 8px;\n  gap: 8px;\n}\n.qb-sheet {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n  border: 1px solid var(--line);\n  background: var(--surface);\n  border-radius: 16px;\n  overflow: hidden;\n}\n.qb main {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  min-height: 0;\n  flex: 1;\n  overflow: auto;\n  container: workspace / inline-size;\n}\n.qb .qb-nav,\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 20px;\n}\n.qb .qb-nav {\n  padding-inline: 22px 12px;\n  justify-content: space-between;\n  gap: 8px;\n  border-bottom: 1px solid var(--rule);\n}\n.qb .qb-nav-actions {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  flex: none;\n}\n.qb .qb-nav > div,\n.qb .qb-tabs {\n  flex: 0 1 auto;\n  overflow-x: auto;\n  scrollbar-width: none;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb .qb-nav > div button,\n.qb .qb-tabs button {\n  position: relative;\n  border: 0;\n  background: transparent;\n  padding: 0 2px;\n  min-height: 46px;\n  border-radius: 0;\n  flex: none;\n  color: var(--muted);\n  font-size: 13px;\n  white-space: nowrap;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true']) {\n  color: var(--ink);\n  font-weight: 600;\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:is([aria-current='page'], [aria-pressed='true'])::after {\n  content: '';\n  position: absolute;\n  inset: auto 0 0;\n  height: 2px;\n  background: var(--solid);\n}\n.qb :is(.qb-nav > div, .qb-tabs) button:not(:disabled):hover {\n  background: transparent;\n  color: var(--ink);\n}\n.qb .qb-count {\n  background: var(--rule);\n  color: var(--ink);\n  padding: 1px 5px;\n  border-radius: 6px;\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n}\n.qb-rail {\n  width: 220px;\n  flex: none;\n  min-height: 0;\n}\n.qb-roster {\n  display: flex;\n  flex-direction: column;\n  height: 100%;\n  min-height: 0;\n  gap: 12px;\n  padding: 5px 4px 2px;\n}\n.qb-rail-scroll {\n  min-height: 0;\n  overflow: auto;\n  flex: 1;\n  scrollbar-width: thin;\n}\n.qb-roster-top,\n.qb-rail-title {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 2px;\n}\n.qb .qb-roster button {\n  border: none;\n  background: transparent;\n  min-height: 34px;\n  gap: 8px;\n  font-size: 13px;\n  text-align: left;\n  padding: 7px 9px;\n}\n.qb .qb-roster button:not(:disabled):hover,\n.qb .qb-roster button[aria-current='true'] {\n  background: var(--rule);\n}\n.qb .qb-roster-top button:last-child {\n  background: var(--surface);\n  border: 1px solid var(--line);\n  gap: 4px;\n}\n.qb-rail-title {\n  padding: 0 3px 1px 9px;\n  margin-top: 14px;\n}\n.qb-rail-title:first-child {\n  margin-top: 0;\n}\n.qb .qb-rail-title h2,\n.qb .qb-rail-title button {\n  font-size: 12px;\n  font-weight: 500;\n  color: var(--muted);\n}\n.qb .qb-rail-row {\n  display: flex;\n  align-items: center;\n  gap: 2px;\n  min-width: 0;\n}\n.qb .qb-rail-row > .qb-rail-item {\n  flex: 1;\n  min-width: 0;\n}\n.qb .qb-rail-row > .qb-pin-bot {\n  width: 28px;\n  height: 28px;\n  min-height: 28px;\n  padding: 0;\n  flex: none;\n  opacity: 0.72;\n}\n.qb .qb-rail-row > .qb-pin-bot[aria-pressed='true'] {\n  color: var(--accent);\n  opacity: 1;\n}\n.qb .qb-paused-tag {\n  margin-left: auto;\n  font-size: 11px;\n  color: var(--amber);\n  white-space: nowrap;\n  flex: none;\n}\n.qb .qb-rail-item {\n  display: flex;\n  align-items: center;\n  width: 100%;\n  justify-content: flex-start;\n  gap: 9px;\n  margin: 2px 0;\n}\n.qb .qb-rail-item svg,\n.qb .qb-env svg {\n  color: var(--muted);\n}\n.qb .qb-rail-item[aria-current='true'] {\n  font-weight: 600;\n}\n.qb .qb-rail-item[aria-current='true'] svg {\n  color: var(--accent);\n}\n.qb-rail-item span:first-of-type,\n.qb-env b,\n.qb .qb-shots > span {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  min-width: 0;\n}\n.qb .qb-running {\n  color: var(--green);\n  margin-left: auto;\n  font-size: 11px;\n  flex: none;\n}\n.qb .qb-rail-info {\n  display: block;\n  padding: 10px;\n}\n.qb .qb-all-tasks {\n  color: var(--muted);\n}\n.qb .qb-env {\n  justify-content: flex-start;\n  width: 100%;\n  min-width: 0;\n}\n.qb-env span {\n  display: grid;\n  flex: 1;\n  gap: 2px;\n  min-width: 0;\n}\n.qb .qb-env b {\n  font-weight: 500;\n}\n.qb.qb-portal {\n  display: contents;\n}\n.qb dialog,\n.qb-confirm {\n  -webkit-app-region: no-drag;\n  color: var(--ink);\n  background: var(--surface);\n  border-radius: 16px;\n  border: 1px solid var(--line);\n  margin: auto;\n  max-width: min(94vw, 880px);\n  max-height: 90dvh;\n  padding: 18px;\n  overscroll-behavior: contain;\n}\n.qb dialog::backdrop,\n.qb-confirm::backdrop {\n  background: rgb(12 21 38 / 36%);\n}\n.qb .qb-modal[open] {\n  width: min(560px, 94vw);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  padding: 0;\n}\n.qb-modal > header,\n.qb-modal footer {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  padding: 14px 20px;\n  gap: 10px;\n  flex: none;\n}\n.qb-modal footer {\n  border-top: 1px solid var(--rule);\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n.qb-modal form,\n.qb-modal-body {\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n}\n.qb-modal-body {\n  gap: 16px;\n  overflow: auto;\n  padding: 4px 20px 22px;\n}\n.qb-modal-body > p,\n.qb-confirm p {\n  font-size: 13px;\n  color: var(--muted);\n}\n.qb-confirm {\n  width: 390px;\n  padding: 22px;\n}\n.qb-confirm strong {\n  font-size: 16px;\n}\n.qb-confirm p {\n  margin: 10px 0 22px;\n}\n.qb-confirm button {\n  margin-right: 8px;\n}\n.qb-confirm button:last-child {\n  background: #b42832;\n  color: white;\n}\n.qb .qb-drawer[open] {\n  height: 100dvh;\n  max-height: 100dvh;\n  width: min(320px, 92vw);\n  margin: 0 auto 0 0;\n  border-radius: 0;\n  background: var(--frame);\n}\n.qb-drawer .qb-roster {\n  padding: 0 14px 12px;\n}\n.qb .qb-palette[open] {\n  margin-top: 10dvh;\n  max-height: 75dvh;\n  padding-bottom: 10px;\n}\n.qb-palette > .qb-search {\n  margin: 0 18px 10px;\n  flex: none;\n}\n.qb-palette [role='listbox'],\n.qb-env-list {\n  overflow: auto;\n  padding: 0 10px;\n  max-height: 54dvh;\n}\n.qb-palette button[role='option'],\n.qb-env-list button {\n  width: 100%;\n  justify-content: flex-start;\n  gap: 10px;\n  padding: 10px;\n  border: 0;\n  text-align: left;\n}\n.qb-palette button[aria-selected='true'],\n.qb-env-list button[aria-pressed='true'] {\n  background: var(--tint);\n}\n.qb-palette small,\n.qb-env-list button > svg:last-child {\n  margin-left: auto;\n  flex: none;\n}\n.qb-env-list h3 {\n  padding: 12px 0 4px;\n}\n.qb-env-list small {\n  display: block;\n}\n@container studio (max-width:950px) {\n  .qb .qb-quick {\n    width: 32px;\n    padding: 0;\n    justify-content: center;\n    margin-inline: auto 0;\n  }\n  .qb-quick span,\n  .qb-quick kbd {\n    display: none;\n  }\n}\n@container studio (max-width:660px) {\n  .qb-body {\n    padding: 0;\n    gap: 0;\n  }\n  .qb-sheet {\n    border: 0;\n    border-radius: 0;\n  }\n  .qb .qb-nav {\n    padding-inline: 14px 10px;\n  }\n  .qb .qb-nav > div {\n    gap: 15px;\n  }\n  .qb-nav > div svg,\n  .qb-brand {\n    display: none;\n  }\n  .qb-toolbar {\n    gap: 6px;\n  }\n  .qb h1.qb-active {\n    font-size: 15px;\n    max-width: none;\n    border-left: 0;\n    padding-left: 0;\n  }\n  .qb .qb-computer-toggle {\n    padding-inline: 8px;\n    font-size: 12px;\n  }\n  .qb .qb-toolbar button {\n    min-height: 32px;\n  }\n}\n@container studio (max-width:390px) {\n  .qb .qb-nav > div {\n    gap: 10px;\n  }\n  .qb .qb-nav button {\n    font-size: 12px;\n  }\n  .qb-nav .qb-count,\n  .qb-state::before {\n    display: none;\n  }\n  .qb-state {\n    max-width: 65px;\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n}\n@media (pointer: coarse) {\n  .qb .qb-icon,\n  .qb .qb-toolbar .qb-quick {\n    min-width: 40px;\n    min-height: 40px;\n  }\n  .qb .qb-toolbar .qb-computer-toggle,\n  .qb .qb-rail-item,\n  .qb .qb-attach,\n  .qb .qb-tabs button,\n  .qb .qb-message-tools button {\n    min-height: 40px;\n  }\n  .qb .qb-task-actions .qb-icon {\n    min-width: 38px;\n  }\n  .qb .qb-modal :is(input:not([type='checkbox']), select, textarea),\n  .qb .qb-composer textarea {\n    font-size: 16px;\n  }\n}\n@media (prefers-reduced-motion: reduce) {\n  .qb button,\n  .qb a,\n  .qb .qb-attach {\n    transition: none;\n  }\n}\n";
 
   // src/ui/chat.css
   var chat_default = ".qb .qb-sizer {\n  width: 8px;\n  flex: none;\n  display: grid;\n  place-items: center;\n  background: var(--soft);\n  touch-action: none;\n  cursor: ew-resize;\n}\n.qb .qb-sizer::after {\n  content: '';\n  width: 4px;\n  height: 32px;\n  background: var(--line);\n  border-radius: 4px;\n}\n.qb .qb-sizer:hover {\n  background: var(--line);\n}\n.qb-usage {\n  display: flex;\n  align-items: center;\n  gap: 4px 10px;\n  flex-wrap: wrap;\n  padding: 10px 20px 4px;\n  color: var(--muted);\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.qb .qb-usage button:first-child {\n  padding: 3px 6px;\n  font-size: 14px;\n  font-weight: 600;\n  color: var(--ink);\n  max-width: 52%;\n  min-height: 28px;\n}\n.qb-usage button span {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.qb .qb-usage .qb-home {\n  color: var(--accent);\n  font-size: 12px;\n  padding: 2px 4px;\n}\n.qb-permission {\n  margin-left: auto;\n}\n.qb-usage b {\n  color: var(--amber);\n}\n.qb-intro {\n  margin: auto;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  text-align: center;\n  padding: 24px 8px;\n  gap: 10px;\n}\n.qb-intro > svg,\n.qb-byline > svg {\n  color: var(--accent);\n}\n.qb-intro h2 {\n  font-size: 23px;\n}\n.qb-intro p {\n  max-width: 36em;\n  color: var(--muted);\n}\n.qb-intro > div {\n  width: min(100%, 400px);\n  margin-top: 12px;\n}\n.qb .qb-intro button {\n  display: flex;\n  justify-content: flex-start;\n  width: 100%;\n  gap: 12px;\n  border: none;\n  border-radius: 8px;\n  padding: 13px 12px;\n  color: var(--ink);\n}\n.qb-intro button svg:last-child {\n  margin-left: auto;\n  color: var(--muted);\n}\n.qb-message:focus {\n  outline: 2px solid var(--accent);\n  outline-offset: 4px;\n  border-radius: 8px;\n}\n.qb-message {\n  scroll-margin-top: 16px;\n  position: relative;\n  display: flex;\n  align-items: flex-start;\n  flex-direction: column;\n  gap: 6px;\n}\n.qb-message-body {\n  max-width: 100%;\n  min-width: 0;\n  width: 100%;\n  display: flex;\n  flex-direction: column;\n  gap: 9px;\n}\n.qb .qb-message-body .qb-notice {\n  margin: 0;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb .qb-user {\n  align-items: flex-end;\n}\n.qb-user .qb-message-body {\n  width: fit-content;\n  max-width: 86%;\n}\n.qb-bubble {\n  padding: 11px 16px;\n  line-height: 1.7;\n  border-radius: 16px 16px 4px 16px;\n  background: var(--tint);\n  white-space: pre-wrap;\n}\n.qb-byline,\n.qb-message-tools {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.qb-message-tools {\n  gap: 2px;\n  min-height: 26px;\n}\n.qb-message-tools .qb-icon {\n  width: 27px;\n  min-height: 26px;\n  height: 26px;\n}\n.qb-message-tools svg {\n  width: 14px;\n  height: 14px;\n}\n.qb-byline strong {\n  font-size: 13px;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}\n.qb .qb-composer {\n  margin: 8px auto 18px;\n  width: min(calc(100% - 48px), 820px);\n  padding: 10px 12px 9px;\n  border: 1px solid color-mix(in srgb, var(--ink) 19%, var(--surface));\n  border-radius: 16px;\n  max-height: 48%;\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: none;\n}\n.qb-composer:focus-within,\n.qb .qb-composer[data-drag='true'] {\n  border-color: var(--accent);\n}\n.qb .qb-composer textarea {\n  background: transparent;\n  display: block;\n  field-sizing: content;\n  width: 100%;\n  min-height: 52px;\n  max-height: 145px;\n  resize: none;\n  border: none;\n  outline: none;\n  padding: 4px 5px;\n  font-size: 14px;\n}\n.qb-composer-tools {\n  display: flex;\n  gap: 4px;\n  align-items: center;\n  margin-top: 4px;\n}\n.qb-composer-tools small {\n  margin-left: auto;\n  padding-right: 8px;\n}\n.qb .qb-attach {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  border: 0;\n  background: transparent;\n  position: relative;\n  overflow: hidden;\n  color: var(--muted);\n  font-size: 13px;\n  cursor: pointer;\n  padding: 6px 8px;\n  border-radius: 7px;\n  min-height: 32px;\n  flex: none;\n}\n.qb-attach input {\n  position: absolute;\n  inset: 0;\n  opacity: 0;\n  cursor: pointer;\n  width: 100%;\n  height: 100%;\n}\n.qb .qb-attachments {\n  min-height: 0;\n  overflow-y: auto;\n  max-height: 15dvh;\n}\n.qb .qb-mentions {\n  position: absolute;\n  z-index: 2;\n  left: 0;\n  bottom: calc(100% + 6px);\n  width: min(420px, 100%);\n  max-height: min(250px, 28dvh);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 5px;\n  border: 1px solid var(--line);\n  border-radius: 12px;\n  background: var(--surface);\n  font-size: 13px;\n}\n.qb .qb-mentions[role='status'] {\n  padding: 12px;\n  color: var(--muted);\n}\n.qb-mentions [role='option'] {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n  padding: 9px 10px;\n  min-height: 40px;\n  border-radius: 7px;\n}\n.qb-mentions [role='option'] span {\n  flex: 1;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.qb-mentions [role='option']:hover {\n  background: var(--soft);\n}\n.qb-mentions [aria-selected='true'] {\n  background: var(--tint);\n}\n.qb-mentions [aria-selected='true'] svg {\n  color: var(--accent);\n}\n.qb .qb-attachments button {\n  max-width: 100%;\n  font-size: 12px;\n  overflow-wrap: anywhere;\n  background: var(--soft);\n}\n.qb .qb-composer .qb-primary {\n  padding: 0;\n  width: 34px;\n  height: 34px;\n  border-radius: 50%;\n}\n.qb .qb-composer .qb-primary:disabled {\n  background: var(--rule);\n  color: var(--muted);\n  opacity: 1;\n}\n.qb-computer {\n  padding: 16px;\n  display: flex;\n  flex: none;\n  gap: 12px;\n  flex-direction: column;\n  min-height: 0;\n  min-width: 0;\n  overflow: auto;\n}\n.qb-content[data-layout='desktop'] .qb-computer {\n  padding-inline: max(18px, (100% - 1024px)/2);\n}\n.qb .qb-computer .qb-tabs {\n  gap: 15px;\n  border-bottom: 1px solid var(--line);\n}\n.qb .qb-computer .qb-tabs button {\n  min-height: 38px;\n}\n.qb .qb-sizer {\n  background: transparent;\n  width: 7px;\n  position: relative;\n}\n.qb .qb-sizer::before {\n  content: '';\n  position: absolute;\n  height: 100%;\n  width: 1px;\n  background: var(--line);\n}\n.qb .qb-sizer:hover::before {\n  background: var(--solid);\n}\n.qb-scroll-area {\n  position: relative;\n  flex: 1;\n  min-height: 0;\n}\n.qb-scroll {\n  /* Keep sticky table headers below the jump button. */\n  isolation: isolate;\n  height: 100%;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  overflow-anchor: none;\n}\n.qb-transcript {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  min-height: 100%;\n  padding: 20px 24px;\n}\n.qb-transcript > * {\n  width: min(100%, 800px);\n  align-self: center;\n  flex: none;\n  min-width: 0;\n}\n.qb .qb-jump {\n  position: absolute;\n  bottom: 12px;\n  left: 50%;\n  transform: translateX(-50%);\n  border-radius: 18px;\n  border-color: var(--line);\n  color: var(--surface);\n  background: var(--ink);\n  white-space: nowrap;\n}\n.qb .qb-jump:not(:disabled):hover {\n  color: var(--surface);\n  background: var(--muted);\n}\n.qb-steps {\n  color: var(--muted);\n  font-size: 12px;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb-steps summary,\n.qb-steps li,\n.qb-steps strong {\n  min-width: 0;\n  max-width: 100%;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-steps ol {\n  padding-left: 20px;\n  line-height: 1.85;\n  min-width: 0;\n  max-width: 100%;\n}\n.qb-events {\n  font-size: 13px;\n  min-width: 0;\n}\n.qb-events > * {\n  padding: 6px 0;\n  border-top: 1px solid var(--line);\n}\n.qb-events > div {\n  padding: 10px 0 10px 18px;\n}\n.qb-event {\n  display: inline-flex;\n  width: calc(100% - 18px);\n  min-width: 0;\n  vertical-align: top;\n  justify-content: space-between;\n  gap: 6px;\n}\n.qb-event > span:first-child {\n  min-width: 0;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-events > div .qb-event {\n  width: 100%;\n}\n.qb-event small {\n  white-space: nowrap;\n  flex: none;\n}\n.qb-events details > :is(small, code) {\n  display: block;\n  margin: 4px 0 0 18px;\n}\n.qb-events code,\n.qb-steps code {\n  display: block;\n  white-space: pre-wrap;\n  word-break: break-word;\n  color: inherit;\n}\n.qb-progress {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  flex-wrap: wrap;\n  padding: 9px 20px;\n  font-size: 13px;\n  background: var(--soft);\n  font-variant-numeric: tabular-nums;\n}\n.qb-progress small {\n  width: 100%;\n}\n.qb .qb-table-wrap {\n  max-width: 100%;\n  overflow: auto;\n  max-height: 50vh;\n  overscroll-behavior-inline: contain;\n  container-type: inline-size;\n}\n.qb .qb-table-tools {\n  display: flex;\n  gap: 8px;\n  margin: 0 0 5px;\n  justify-content: flex-end;\n}\n.qb .qb-table-tools button {\n  font-size: 12px;\n  padding: 3px 8px;\n}\n.qb table {\n  border-collapse: collapse;\n  width: max-content;\n  min-width: 100%;\n  font-variant-numeric: tabular-nums;\n}\n.qb :is(th, td) {\n  padding: 7px 10px;\n  border: 1px solid var(--line);\n  white-space: normal;\n  overflow-wrap: anywhere;\n  word-break: normal;\n  max-width: 34ch;\n}\n.qb th {\n  background: var(--soft);\n  white-space: nowrap;\n  text-align: left;\n}\n.qb :is(th, td).qb-number {\n  text-align: right;\n  white-space: nowrap;\n}\n.qb dialog.qb-wide {\n  width: max-content;\n  max-width: 94vw;\n  max-height: 86vh;\n  overflow: auto;\n}\n.qb .qb-wide .qb-table-wrap {\n  container-type: normal;\n  margin-top: 12px;\n  max-height: calc(86vh - 96px);\n}\n.qb .qb-table-wrap thead {\n  position: sticky;\n  inset-block-start: 0;\n  z-index: 1;\n  background: var(--surface);\n}\n@container (max-width: 490px) {\n  .qb-table-wrap :is(th, td) {\n    padding-inline: 6px;\n    font-size: 13px;\n  }\n}\n@container (max-width: 390px) {\n  .qb-table-wrap :is(th, td) {\n    padding-inline: 4px;\n    font-size: 12px;\n  }\n}\n.qb [data-testid='qoder-live-computer-panel'] > * {\n  flex-shrink: 0;\n  min-width: 0;\n}\n.qb-computer-head,\n.qb-file-row {\n  display: flex;\n  align-items: center;\n  gap: 6px 10px;\n  flex-wrap: wrap;\n  font-size: 13px;\n}\n.qb-computer-head strong,\n.qb-shots .qb-row strong {\n  flex: 1;\n  min-width: 0;\n}\n.qb-computer-head strong {\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.qb-computer-head small {\n  flex-basis: 100%;\n}\n.qb-computer-head {\n  gap: 2px 8px;\n}\n.qb .qb-file-row button {\n  text-align: left;\n  min-width: 0;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n  white-space: normal;\n}\n.qb-workers {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  min-width: 0;\n}\n.qb-worker {\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 8px 12px;\n  background: var(--soft);\n  min-width: 0;\n}\n.qb-worker summary {\n  padding: 2px 0;\n}\n.qb-worker-head {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  width: calc(100% - 18px);\n  min-width: 0;\n  flex-wrap: wrap;\n}\n.qb-worker-head strong {\n  min-width: 0;\n  overflow-wrap: anywhere;\n  font-size: 13px;\n}\n.qb-worker-head .qb-dot {\n  margin-left: auto;\n}\n.qb-worker-preview {\n  display: block;\n  margin-top: 4px;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-worker[open] .qb-worker-preview {\n  display: none;\n}\n.qb-worker-body {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  margin-top: 8px;\n  padding-top: 8px;\n  border-top: 1px solid var(--line);\n  min-width: 0;\n}\n.qb-worker-section {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.qb-worker-section > p {\n  font-size: 13px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  word-break: break-word;\n}\n.qb-worker-section .qb-rich {\n  font-size: 13px;\n  line-height: 1.65;\n  padding: 8px 10px;\n  border-radius: 8px;\n  background: var(--surface);\n  border: 1px solid var(--rule);\n  max-height: 240px;\n}\n.qb-files .qb-file-row {\n  border-top: 1px solid var(--line);\n  padding: 6px 0;\n}\n.qb-files button {\n  border: none;\n  flex: 1;\n  background: transparent;\n}\n.qb :is(.qb-file-row, .qb-computer-head, .qb-shots) a {\n  font-size: 13px;\n  color: var(--accent);\n  white-space: nowrap;\n  text-underline-offset: 3px;\n}\n.qb-rich {\n  font-size: 14px;\n  line-height: 1.8;\n  min-width: 0;\n  overflow: auto;\n}\n.qb .qb-rich > * + * {\n  margin-top: 10px;\n}\n.qb .qb-rich .qb-table-tools {\n  margin-top: 6px;\n}\n.qb .qb-rich .qb-table-wrap {\n  margin-top: 3px;\n}\n.qb-rich > :first-child {\n  margin-top: 0;\n}\n.qb-rich > :last-child {\n  margin-bottom: 0;\n}\n\n.qb-rich :is(ul, ol) {\n  padding-left: 1.5em;\n  list-style: revert;\n}\n.qb pre,\n.qb-rich code {\n  font:\n    13px/1.6 ui-monospace,\n    monospace;\n  background: var(--soft);\n  border-radius: 5px;\n  padding: 2px 4px;\n}\n.qb pre {\n  padding: 12px;\n  overflow: auto;\n}\n.qb pre code {\n  background: none;\n  padding: 0;\n}\n.qb-rich pre button {\n  float: right;\n  padding: 2px 8px;\n}\n.qb-added {\n  background: #16a34a26;\n}\n.qb-removed {\n  background: #ef444426;\n  text-decoration: line-through;\n}\n.qb-shots {\n  background: var(--soft);\n  border: 1px solid var(--line);\n  border-radius: 10px;\n  padding: 12px;\n  font-size: 12px;\n  display: grid;\n  gap: 10px;\n  grid-template-columns: minmax(0, 1fr);\n}\n.qb-shots > :is(pre, .qb-rich, .qb-table-wrap) {\n  max-height: 38vh;\n  margin: 0;\n  background: var(--surface);\n}\n.qb-shots > .qb-rich {\n  padding: 10px;\n}\n.qb-shots .qb-table-wrap {\n  font-size: 13px;\n}\n.qb-shots table {\n  width: 100%;\n}\n.qb-shots td:not(.qb-number) {\n  min-width: 3.9em;\n}\n.qb-shots select {\n  width: 100%;\n}\n.qb .qb-rich a {\n  color: var(--accent);\n  text-decoration: underline;\n  white-space: normal;\n  overflow-wrap: anywhere;\n}\n.qb-shots .qb-row {\n  justify-content: space-between;\n}\n.qb-shots .qb-frame {\n  padding: 0;\n  border: 0;\n  cursor: zoom-in;\n}\n.qb-shots img {\n  width: 100%;\n  max-height: 45vh;\n  object-fit: contain;\n  display: block;\n}\n@container workspace (max-width:540px) {\n  .qb-usage {\n    padding: 6px 16px 6px 10px;\n  }\n  .qb-permission {\n    display: none;\n  }\n  .qb-usage > span:last-of-type {\n    margin-left: auto;\n  }\n  .qb-transcript {\n    padding: 12px 16px;\n  }\n  .qb .qb-composer {\n    width: calc(100% - 24px);\n    margin: 4px auto 12px;\n    padding: 8px;\n  }\n  .qb-user .qb-message-body {\n    max-width: 92%;\n  }\n  .qb-composer-tools small {\n    display: none;\n  }\n  .qb-composer-tools button {\n    margin-left: auto;\n  }\n  .qb .qb-home svg {\n    display: none;\n  }\n  .qb .qb-usage button:first-child {\n    max-width: 42%;\n  }\n}\n@media (hover: hover) {\n  .qb-message-tools {\n    opacity: 0;\n  }\n  .qb-message:hover .qb-message-tools,\n  .qb-message:focus-within .qb-message-tools {\n    opacity: 1;\n  }\n}\n.qb dialog img {\n  width: auto;\n  max-width: 100%;\n  max-height: 80vh;\n}\n";
@@ -1020,6 +1020,7 @@
     if (!dash) return "\u8FDE\u63A5\u4E2D";
     if (!dash.configured || view?.configured === false) return "\u672A\u914D\u7F6E\u51ED\u8BC1";
     if (!bot) return "\u672A\u9009\u62E9 Bot";
+    if (bot.paused) return "\u5DF2\u6682\u505C";
     if (!view) return "\u8BFB\u53D6\u4E2D";
     const status = taskStatus(view);
     if (status === "terminated") return "\u5DF2\u7ED3\u675F";
@@ -1034,12 +1035,22 @@
     if (view.warnings?.length) return "\u4FE1\u606F\u4E0D\u5B8C\u6574";
     return view.remoteSession.status === "idle" ? "\u7A7A\u95F2" : "\u72B6\u6001\u672A\u77E5";
   }
-  function connectionTone(dash, view, status, error2, online = true) {
+  function connectionTone(dash, view, status, error2, online = true, bot = null) {
     if (!online || error2) return "failed";
     if (!dash || !dash.configured || view?.configured === false) return "offline";
+    if (bot?.paused) return "paused";
     return status || "idle";
   }
   function rosterSummary(bot, live, view, label) {
+    if (bot?.paused) {
+      return {
+        approval: false,
+        busy: false,
+        paused: true,
+        title: "\u5DF2\u6682\u505C\uFF08\u8FDB\u884C\u4E2D\u4EFB\u52A1\u4E0E\u5B9A\u65F6\u8DDF\u8FDB\u5DF2\u505C\u6B62\uFF09",
+        label: "\u5DF2\u6682\u505C"
+      };
+    }
     const others = live.filter(
       (c) => c.botId === bot.id && c.remoteSessionId !== view?.remoteSessionId && ["running", "needs_approval"].includes(c.status)
     );
@@ -1522,6 +1533,28 @@
   function latestBot(current, update) {
     return current && update?.id === current.id && update.version >= (current.version ?? 0) ? update : current;
   }
+  function botItems(bots, pins = "", query = "") {
+    const q = query.trim().toLowerCase();
+    const pinned = new Set((pins || "").split(",").filter(Boolean));
+    return (bots || []).map((b2) => ({ ...b2, pinned: pinned.has(b2.id) })).filter((b2) => !q || b2.name.toLowerCase().includes(q)).sort((a, b2) => Number(b2.pinned) - Number(a.pinned));
+  }
+  function formatQuoteText(selectedText, fallbackText) {
+    const picked = typeof selectedText === "string" ? selectedText.trim() : "";
+    const target = picked || (typeof fallbackText === "string" ? fallbackText.trim() : "");
+    return target ? "\u300C" + target + "\u300D" : "";
+  }
+  function archiveBotWarningText(bot, bots = [], environments = [], activeEnvironmentId = "") {
+    const remainingCount = Array.isArray(bots) ? bots.filter((b2) => b2.id !== bot?.id).length : 0;
+    if (remainingCount > 0) {
+      return "\u5F52\u6863\u540E\u6B64 Bot \u5C06\u4ECE\u5DE5\u4F5C\u53F0\u5217\u8868\u79FB\u9664\uFF0C\u5173\u8054\u7684\u4E91\u7AEF\u8D44\u6E90\u505C\u6B62\u7EE7\u7EED\u6D3E\u53D1\u65B0\u4EFB\u52A1\u3002\u8BF7\u5148\u68C0\u67E5\u5173\u8054\u7684\u5B9A\u65F6\u4EFB\u52A1\u3002";
+    }
+    const envId = bot?.dedicatedEnvId || activeEnvironmentId;
+    const env = Array.isArray(environments) ? environments.find((e) => e.id === envId) : null;
+    if (env?.config?.type === "self_hosted") {
+      return "\u5F53\u524D\u662F\u5DE5\u4F5C\u53F0\u4E2D\u6700\u540E\u4E00\u4E2A\u6258\u7BA1 Bot\u3002\u5F52\u6863\u540E\u5C06\u505C\u6B62\u7EE7\u7EED\u6D3E\u53D1\u4EFB\u52A1\u4E0E\u81EA\u52A8\u8DDF\u8FDB\uFF1B\u5F53\u524D\u7ED1\u5B9A\u7684\u81EA\u6258\u7BA1\uFF08BYOC\uFF09/ \u4F01\u4E1A\u73AF\u5883\u4E0D\u4F1A\u81EA\u52A8\u91CA\u653E\uFF0C\u5F52\u6863\u524D\u8BF7\u786E\u8BA4\u6240\u9700\u4EA4\u4ED8\u4EA7\u7269\u5DF2\u4E0B\u8F7D\u3002";
+    }
+    return "\u6CE8\u610F\uFF1A\u5F53\u524D\u662F\u5DE5\u4F5C\u53F0\u4E2D\u6700\u540E\u4E00\u4E2A\u6258\u7BA1 Bot\uFF01\u6309 Qoder Bot \u4E91\u7535\u8111\u7EED\u5B58\u89C4\u5219\uFF0C\u5220\u9664\u5168\u90E8 Bot \u6216\u8D26\u53F7\u8FDE\u7EED 30 \u5929\u65E0\u53EF\u7528 Credits \u65F6\uFF0C\u6258\u7BA1\u4E91\u7535\u8111\u5C06\u88AB\u56DE\u6536\u91CA\u653E\u4E14\u7535\u8111\u5185\u672A\u5BFC\u51FA\u7684\u6587\u4EF6\u65E0\u6CD5\u6062\u590D\uFF08\u4F01\u4E1A\u53EF\u4FE1\u4E91\u7535\u8111\u4E0D\u81EA\u52A8\u91CA\u653E\uFF09\u3002\u8BF7\u5148\u5728\u300C\u4E91\u7535\u8111 \u2192 \u4EA7\u7269\u300D\u4E0B\u8F7D\u9700\u4FDD\u7559\u7684\u6587\u4EF6\u3002";
+  }
   function taskItems(tasks, pins, query = "", filter = "all", sort = "recent") {
     const q = query.trim().toLowerCase();
     const rank = (t) => Date.parse(t.updated_at || t.created_at) || 0;
@@ -1615,7 +1648,7 @@
         view === "desktop" ? "\u8FD4\u56DE\u5BF9\u8BDD" : view === "split" ? "\u6536\u8D77\u4E91\u7535\u8111" : "\u4E91\u7535\u8111"
       ));
     }
-    function Navigation({ panels, current, go, bot, counts, settings }) {
+    function Navigation({ panels, current, go, bot, counts, settings, togglePause, pausing }) {
       const ref = React.useRef(null);
       React.useLayoutEffect(() => {
         ref.current.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -1631,7 +1664,16 @@
         /* @__PURE__ */ React.createElement(Icon, { name: icon }),
         label,
         !!counts[id] && /* @__PURE__ */ React.createElement("span", { className: "qb-count" }, counts[id])
-      ))), bot && /* @__PURE__ */ React.createElement(
+      ))), bot && /* @__PURE__ */ React.createElement("div", { className: "qb-nav-actions" }, togglePause && /* @__PURE__ */ React.createElement(
+        Action,
+        {
+          icon: bot.paused ? "Play" : "Pause",
+          label: (bot.paused ? "\u6062\u590D " : "\u6682\u505C ") + bot.name,
+          "data-testid": "qoder-toggle-pause-bot",
+          disabled: pausing,
+          onClick: () => togglePause(bot)
+        }
+      ), /* @__PURE__ */ React.createElement(
         Action,
         {
           icon: "Settings2",
@@ -1639,7 +1681,7 @@
           "data-testid": "qoder-config-bot-btn-" + bot.name,
           onClick: settings
         }
-      ));
+      )));
     }
     function Roster({
       Portal,
@@ -1657,10 +1699,12 @@
       taskError,
       loading,
       overlay,
-      close
+      close,
+      pinnedBots = "",
+      toggleBotPin
     }) {
       const [query, search] = React.useState("");
-      const all = dash?.bots || [], filtered = all.filter((b2) => b2.name.toLowerCase().includes(query.trim().toLowerCase()));
+      const all = dash?.bots || [], filtered = botItems(all, pinnedBots, query);
       const env = dash?.environments?.find((e) => e.id === dash?.activeSelection?.environmentId);
       const body = /* @__PURE__ */ React.createElement("div", { "data-testid": "qoder-bots-left-roster", className: "qb-roster" }, /* @__PURE__ */ React.createElement("div", { className: "qb-roster-top" }, /* @__PURE__ */ React.createElement(Action, { "data-testid": "qoder-triage-inbox-btn", icon: "Inbox", onClick: () => go("inbox") }, "\u6536\u4EF6\u7BB1", attention > 0 && /* @__PURE__ */ React.createElement("span", { className: "qb-count" }, attention)), /* @__PURE__ */ React.createElement(
         Action,
@@ -1688,11 +1732,10 @@
           active ? view : null,
           active ? label : null
         );
-        return /* @__PURE__ */ React.createElement(
+        return /* @__PURE__ */ React.createElement("div", { key: b2.id, className: "qb-rail-row" }, /* @__PURE__ */ React.createElement(
           "button",
           {
             type: "button",
-            key: b2.id,
             "aria-current": active ? "true" : void 0,
             "data-testid": "qoder-bot-card-" + b2.name,
             className: "qb-rail-item",
@@ -1701,8 +1744,17 @@
           },
           /* @__PURE__ */ React.createElement(Icon, { name: botIcon(b2), size: 17 }),
           /* @__PURE__ */ React.createElement("span", null, b2.name),
-          summary.busy && /* @__PURE__ */ React.createElement("span", { className: "qb-running", "aria-label": summary.label }, summary.approval ? "\u5F85\u5BA1\u6279" : summary.label)
-        );
+          summary.paused ? /* @__PURE__ */ React.createElement("span", { className: "qb-paused-tag", "aria-label": summary.label }, "\u5DF2\u6682\u505C") : summary.busy && /* @__PURE__ */ React.createElement("span", { className: "qb-running", "aria-label": summary.label }, summary.approval ? "\u5F85\u5BA1\u6279" : summary.label)
+        ), toggleBotPin && /* @__PURE__ */ React.createElement(
+          Action,
+          {
+            className: "qb-pin-bot",
+            icon: b2.pinned ? "PinOff" : "Pin",
+            label: (b2.pinned ? "\u53D6\u6D88\u7F6E\u9876 " : "\u7F6E\u9876 ") + b2.name,
+            "aria-pressed": b2.pinned,
+            onClick: () => toggleBotPin(b2)
+          }
+        ));
       }), !filtered.length && /* @__PURE__ */ React.createElement("small", { className: "qb-rail-info" }, !dash ? "\u6B63\u5728\u8FDE\u63A5\u2026" : query ? "\u6CA1\u6709\u5339\u914D\u7684 Bot" : dash.configured ? "\u8FD8\u6CA1\u6709 Bot" : "\u8BF7\u5148\u914D\u7F6E\u51ED\u8BC1"), bot && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "qb-rail-title" }, /* @__PURE__ */ React.createElement("h2", null, "\u6700\u8FD1\u4EFB\u52A1"), /* @__PURE__ */ React.createElement(Action, { icon: "Plus", label: "\u65B0\u5EFA\u4EFB\u52A1", onClick: () => go("tasks", true) })), items.slice(0, 8).map((t) => /* @__PURE__ */ React.createElement(
         "button",
         {
@@ -1737,14 +1789,36 @@
       onClose,
       configured,
       messages,
-      locate
+      locate,
+      togglePause,
+      toggleBotPin,
+      pinnedBots = ""
     }) {
       const [query, search] = React.useState(""), [selected, pick] = React.useState(0);
       const ref = React.useRef(null);
+      const isCurrentPinned = bot && pinnedBots.split(",").includes(bot.id);
       const options = [
         ...panels.map((p2) => ({ id: p2.id, title: p2.label, icon: p2.icon, group: "\u9875\u9762", run: () => go(p2.id) })),
         ...bot ? [
           { id: "new", title: "\u65B0\u5EFA\u4EFB\u52A1", icon: "Plus", group: "\u64CD\u4F5C", run: () => go("tasks", true) },
+          ...togglePause ? [
+            {
+              id: "toggle-pause",
+              title: (bot.paused ? "\u6062\u590D " : "\u6682\u505C ") + bot.name,
+              icon: bot.paused ? "Play" : "Pause",
+              group: "\u64CD\u4F5C",
+              run: () => togglePause(bot)
+            }
+          ] : [],
+          ...toggleBotPin ? [
+            {
+              id: "toggle-pin-bot",
+              title: (isCurrentPinned ? "\u53D6\u6D88\u7F6E\u9876 " : "\u7F6E\u9876 ") + bot.name,
+              icon: isCurrentPinned ? "PinOff" : "Pin",
+              group: "\u64CD\u4F5C",
+              run: () => toggleBotPin({ ...bot, pinned: isCurrentPinned })
+            }
+          ] : [],
           {
             id: "settings",
             title: "Bot \u8BBE\u7F6E",
@@ -7822,6 +7896,8 @@
     WebSearch: "\u641C\u7D22\u7F51\u9875",
     TodoWrite: "\u66F4\u65B0\u6E05\u5355",
     DeliverArtifacts: "\u4EA4\u4ED8\u6587\u4EF6",
+    manage_bot_routine: "\u7BA1\u7406\u5B9A\u65F6\u4EFB\u52A1",
+    delegate_to_bot: "\u8F6C\u4EA4\u5176\u4ED6 Bot",
     create_agent: "\u5524\u9192\u534F\u4F5C\u6210\u5458",
     send_message: "\u53D1\u9001\u534F\u4F5C\u6D88\u606F",
     wait_agent: "\u7B49\u5F85\u6210\u5458\u56DE\u590D",
@@ -7931,8 +8007,10 @@
     function Intro({ bot, fill, go }) {
       return /* @__PURE__ */ React.createElement("div", { className: "qb-intro" }, /* @__PURE__ */ React.createElement(Icon, { name: botIcon(bot), size: 30 }), /* @__PURE__ */ React.createElement("h2", null, bot.name), /* @__PURE__ */ React.createElement("p", null, bot.description || "\u63CF\u8FF0\u8981\u5B8C\u6210\u7684\u4EFB\u52A1\uFF0C\u4E5F\u53EF\u4EE5\u5148\u6DFB\u52A0\u8981\u5904\u7406\u7684\u6587\u4EF6\u3002"), /* @__PURE__ */ React.createElement("div", null, suggestions(bot).map(([label, text2], i) => /* @__PURE__ */ React.createElement("button", { key: i, "data-testid": "qoder-starter-prompt-" + i, onClick: () => fill(text2) }, /* @__PURE__ */ React.createElement(Icon, { name: i ? "FileText" : botIcon(bot) }), /* @__PURE__ */ React.createElement("span", null, label), /* @__PURE__ */ React.createElement(Icon, { name: "CornerDownLeft", size: 14 }))), /* @__PURE__ */ React.createElement("button", { onClick: () => go("tasks") }, /* @__PURE__ */ React.createElement(Icon, { name: "History" }), /* @__PURE__ */ React.createElement("span", null, "\u7EE7\u7EED\u4E4B\u524D\u7684\u4EFB\u52A1"), /* @__PURE__ */ React.createElement(Icon, { name: "ChevronRight", size: 14 }))));
     }
-    function Message({ msg, bot, openFile, fill, notify }) {
+    function Message({ msg, bot, bots, openFile, openTask, fill, notify }) {
+      const articleRef = React.useRef(null);
       const mine = msg.role === "user", text2 = mine ? displayMessage(msg.text || "") : msg.text || "";
+      const handoffs = (msg.steps || []).filter((s) => s.kind === "handoff" && s.handoffTargetBot);
       const copy = async () => {
         try {
           await navigator.clipboard.writeText(text2);
@@ -7941,22 +8019,59 @@
           notify("err", "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u62E9\u6587\u5B57");
         }
       };
+      const quoteOrEdit = () => {
+        if (mine) {
+          fill(text2);
+          return;
+        }
+        let selectedSnippet = "";
+        const sel = typeof window !== "undefined" && window.getSelection ? window.getSelection() : null;
+        const host = articleRef.current;
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0 && host) {
+          if (host.contains(sel.anchorNode) && host.contains(sel.focusNode)) {
+            selectedSnippet = sel.toString();
+          }
+        }
+        const formatted = formatQuoteText(selectedSnippet, text2);
+        if (formatted) fill(formatted);
+      };
       return /* @__PURE__ */ React.createElement(
         "article",
         {
+          ref: articleRef,
           "data-message-id": msg.id,
           tabIndex: -1,
           "data-testid": mine ? "qoder-msg-user" : "qoder-msg-assistant",
           className: "qb-message " + (mine ? "qb-user" : "qb-answer")
         },
         !mine && /* @__PURE__ */ React.createElement("div", { className: "qb-byline" }, /* @__PURE__ */ React.createElement(Icon, { name: botIcon(bot), size: 18 }), /* @__PURE__ */ React.createElement("strong", null, bot.name), /* @__PURE__ */ React.createElement("small", null, msg.timestamp && formatTimeAgo(msg.timestamp))),
-        /* @__PURE__ */ React.createElement("div", { className: "qb-message-body" }, !mine && /* @__PURE__ */ React.createElement(StepChain, { steps: msg.steps, failed: !!msg.error }), text2 && (mine ? /* @__PURE__ */ React.createElement("div", { className: "qb-bubble" }, text2) : /* @__PURE__ */ React.createElement(RichText, { text: text2 })), msg.error && /* @__PURE__ */ React.createElement("div", { className: "qb-error qb-notice", role: "alert" }, msg.error), msg.artifacts?.map((a) => /* @__PURE__ */ React.createElement("div", { className: "qb-file-row", key: a.fileId }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openFile(a.fileId) }, /* @__PURE__ */ React.createElement(Icon, { name: "FileText" }), "\u9884\u89C8 \xB7 ", a.filename), /* @__PURE__ */ React.createElement("a", { download: a.filename, href: fileUrl(a.fileId, a.filename, false) }, "\u4E0B\u8F7D")))),
+        /* @__PURE__ */ React.createElement("div", { className: "qb-message-body" }, !mine && /* @__PURE__ */ React.createElement(StepChain, { steps: msg.steps, failed: !!msg.error }), text2 && (mine ? /* @__PURE__ */ React.createElement("div", { className: "qb-bubble" }, text2) : /* @__PURE__ */ React.createElement(RichText, { text: text2 })), msg.error && /* @__PURE__ */ React.createElement("div", { className: "qb-error qb-notice", role: "alert" }, msg.error), handoffs.map((h2) => {
+          const targetRef = String(h2.handoffTargetBot || "").toLowerCase();
+          const targetBot = (bots || []).find(
+            (b2) => b2.id === h2.handoffTargetBot || b2.name.toLowerCase() === targetRef
+          );
+          const targetLabel = targetBot?.name || h2.handoffTargetBotName || h2.handoffTargetBot;
+          return /* @__PURE__ */ React.createElement("div", { className: "qb-file-row", key: h2.id, "data-testid": "qoder-handoff-card" }, targetBot ? /* @__PURE__ */ React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: () => openTask(h2.handoffSessionId || null, targetBot.id)
+            },
+            /* @__PURE__ */ React.createElement(Icon, { name: "AtSign" }),
+            "\u5DF2\u8F6C\u7ED9 ",
+            targetLabel,
+            " \xB7 \u67E5\u770B\u5BF9\u8BDD"
+          ) : /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement(Icon, { name: "AtSign" }), " \u5DF2\u8F6C\u7ED9 ", targetLabel));
+        }), msg.artifacts?.map((a) => /* @__PURE__ */ React.createElement("div", { className: "qb-file-row", key: a.fileId }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openFile(a.fileId) }, /* @__PURE__ */ React.createElement(Icon, { name: "FileText" }), "\u9884\u89C8 \xB7 ", a.filename), /* @__PURE__ */ React.createElement("a", { download: a.filename, href: fileUrl(a.fileId, a.filename, false) }, "\u4E0B\u8F7D")))),
         text2 && /* @__PURE__ */ React.createElement("div", { className: "qb-message-tools" }, /* @__PURE__ */ React.createElement(Action, { icon: "Copy", label: "\u590D\u5236\u6D88\u606F", onClick: copy }), /* @__PURE__ */ React.createElement(
           Action,
           {
             icon: mine ? "Pencil" : "CornerDownLeft",
             label: mine ? "\u518D\u6B21\u7F16\u8F91" : "\u5F15\u7528\u56DE\u590D",
-            onClick: () => fill(mine ? text2 : "\u300C" + text2 + "\u300D")
+            onMouseDown: (e) => {
+              if (!mine) e.preventDefault();
+            },
+            onClick: quoteOrEdit
           }
         ))
       );
@@ -7987,14 +8102,16 @@
         poll,
         reloadTasks,
         budget,
-        syncedAt
+        syncedAt,
+        togglePause,
+        pausing
       } = ctx;
       const [text2, edit] = useDraft("message." + scope), box = React.useRef(null);
       const [stopping, stop] = React.useState(""), [drag, dragOver] = React.useState(false);
       const session = workspace?.remoteSession, usage = session?.usage, messages = workspace?.messages || [], approvals = workspace?.pendingApprovals || [];
-      const ended = status === "terminated" && !!adopted, busy = ["running", "rescheduling"].includes(status);
+      const ended = status === "terminated" && !!adopted, busy = ["running", "rescheduling"].includes(status), paused = !!bot?.paused;
       const locked = sending || ended;
-      const canSend = !!workspace?.configured && !locked && !problem && !busy && status !== "needs_approval" && !!text2.trim();
+      const canSend = !!workspace?.configured && !locked && !paused && !problem && !busy && status !== "needs_approval" && !!text2.trim();
       const fill = React.useCallback(
         (value) => {
           if (locked) return;
@@ -8004,8 +8121,8 @@
         [locked, edit]
       );
       const history = React.useMemo(
-        () => messages.map((m2) => /* @__PURE__ */ React.createElement(Message, { key: m2.id, msg: m2, ...{ bot, openFile, fill, notify } })),
-        [messages, bot, openFile, fill, notify]
+        () => messages.map((m2) => /* @__PURE__ */ React.createElement(Message, { key: m2.id, msg: m2, bots: dash?.bots, ...{ bot, openFile, openTask, fill, notify } })),
+        [messages, bot, dash?.bots, openFile, openTask, fill, notify]
       );
       function addFiles(incoming) {
         if (locked) return;
@@ -8059,13 +8176,13 @@
           onClick: () => openTask(null)
         },
         "\u8FD4\u56DE\u4E3B\u4EFB\u52A1"
-      ), /* @__PURE__ */ React.createElement("span", { className: "qb-permission" }, bot.isTeam ? "\u534F\u4F5C\u7EC4" : bot.approvalMode === "gated" ? "\u654F\u611F\u64CD\u4F5C\u9700\u5BA1\u6279" : "\u81EA\u52A8\u6267\u884C"), session && /* @__PURE__ */ React.createElement(
+      ), /* @__PURE__ */ React.createElement("span", { className: "qb-permission" }, paused ? "\u5DF2\u6682\u505C" : bot.isTeam ? "\u534F\u4F5C\u7EC4" : bot.approvalMode === "gated" ? "\u654F\u611F\u64CD\u4F5C\u9700\u5BA1\u6279" : "\u81EA\u52A8\u6267\u884C"), session && /* @__PURE__ */ React.createElement(
         "span",
         {
           title: "\u6A21\u578B " + credits(usage?.model_credits) + " \xB7 \u6C99\u7BB1 " + credits(usage?.sandbox_runtime_credits)
         },
         credits(usage?.total_credits)
-      ), budget > 0 && usage?.total_credits >= Number(budget) && /* @__PURE__ */ React.createElement("b", { role: "alert" }, "\u5DF2\u8FBE\u7528\u91CF\u63D0\u9192\u503C")), /* @__PURE__ */ React.createElement(MessageList, { key: scope, submitted, approval: !!approvals.length }, !messages.length && (!workspace || problem ? /* @__PURE__ */ React.createElement(Blank, { title: problem ? "\u6682\u65F6\u65E0\u6CD5\u540C\u6B65" : "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026" }) : !ended && status !== "needs_approval" && /* @__PURE__ */ React.createElement(Intro, { bot, fill, go })), history, approvals.map((item) => /* @__PURE__ */ React.createElement(Approval, { key: item.toolUseId, ctx, item }))), (busy || sending) && !problem && /* @__PURE__ */ React.createElement(
+      ), budget > 0 && usage?.total_credits >= Number(budget) && /* @__PURE__ */ React.createElement("b", { role: "alert" }, "\u5DF2\u8FBE\u7528\u91CF\u63D0\u9192\u503C")), paused && /* @__PURE__ */ React.createElement("div", { className: "qb-notice", role: "status", "data-testid": "qoder-bot-paused-banner" }, /* @__PURE__ */ React.createElement(Icon, { name: "Pause" }), /* @__PURE__ */ React.createElement("span", null, "\u6B64 Bot \u5DF2\u6682\u505C\uFF0C\u5386\u53F2\u8BB0\u5F55\u4E0E\u8F93\u5165\u8349\u7A3F\u5747\u5DF2\u4FDD\u7559\uFF0C\u81EA\u52A8\u8DDF\u8FDB\u5DF2\u505C\u6B62\u3002"), togglePause && /* @__PURE__ */ React.createElement("button", { type: "button", disabled: pausing, onClick: () => togglePause(bot) }, "\u6062\u590D")), /* @__PURE__ */ React.createElement(MessageList, { key: scope, submitted, approval: !!approvals.length }, !messages.length && (!workspace || problem ? /* @__PURE__ */ React.createElement(Blank, { title: problem ? "\u6682\u65F6\u65E0\u6CD5\u540C\u6B65" : "\u6B63\u5728\u8BFB\u53D6\u4EFB\u52A1\u2026" }) : !ended && status !== "needs_approval" && /* @__PURE__ */ React.createElement(Intro, { bot, fill, go })), history, approvals.map((item) => /* @__PURE__ */ React.createElement(Approval, { key: item.toolUseId, ctx, item }))), (busy || sending) && !problem && /* @__PURE__ */ React.createElement(
         Progress,
         {
           key: scope,
@@ -8134,7 +8251,7 @@
               e.target.value = "";
             }
           }
-        )), /* @__PURE__ */ React.createElement("small", null, status === "needs_approval" ? "\u8BF7\u5148\u5904\u7406\u5BA1\u6279" : busy ? "\u6267\u884C\u7ED3\u675F\u540E\u53EF\u53D1\u9001" : "Shift + Enter \u6362\u884C"), sending ? /* @__PURE__ */ React.createElement("button", { disabled: true }, "\u53D1\u9001\u4E2D\u2026") : busy || missingApproval ? /* @__PURE__ */ React.createElement(
+        )), /* @__PURE__ */ React.createElement("small", null, paused ? "\u6062\u590D Bot \u540E\u53EF\u53D1\u9001" : status === "needs_approval" ? "\u8BF7\u5148\u5904\u7406\u5BA1\u6279" : busy ? "\u6267\u884C\u7ED3\u675F\u540E\u53EF\u53D1\u9001" : "Shift + Enter \u6362\u884C"), sending ? /* @__PURE__ */ React.createElement("button", { disabled: true }, "\u53D1\u9001\u4E2D\u2026") : busy || missingApproval ? /* @__PURE__ */ React.createElement(
           Action,
           {
             icon: "Square",
@@ -9653,11 +9770,14 @@
             next = (await apiAction("createTeam", {
               name,
               description: form.description.trim() || void 0,
+              ...form.model.trim() ? { model: form.model.trim() } : {},
               members
             })).team;
           } else {
+            const { model: rawModel, ...restForm } = form;
             next = (await apiAction("createBot", {
-              ...form,
+              ...restForm,
+              ...rawModel.trim() ? { model: rawModel.trim() } : {},
               name,
               description: form.description.trim() || void 0,
               templateId: tpl,
@@ -9676,7 +9796,12 @@
       const destructive = async (reset) => {
         if (busy || !await confirmAction(
           reset ? "\u91CD\u7F6E\u4E3B\u4EFB\u52A1\uFF1F" : "\u5F52\u6863 " + original.name + "\uFF1F",
-          reset ? "\u5F53\u524D\u4E3B\u4F1A\u8BDD\u5C06\u88AB\u5F52\u6863\uFF0C\u672A\u4FDD\u5B58\u7684\u5DE5\u4F5C\u53EF\u80FD\u4E22\u5931\uFF1B\u72EC\u7ACB\u4EFB\u52A1\u548C\u957F\u671F\u8BB0\u5FC6\u4E0D\u53D7\u5F71\u54CD\u3002\u91CD\u7F6E\u540E\u65B0\u5F00\u542F\u7684\u4E3B\u4EFB\u52A1\u5C06\u6309\u5B9E\u9645\u8FD0\u884C\u6D88\u8017 Qoder Credits\u3002" : "\u5F52\u6863\u540E\u6B64 Bot \u5C06\u4ECE\u5DE5\u4F5C\u53F0\u5217\u8868\u79FB\u9664\uFF0C\u5173\u8054\u7684\u4E91\u7AEF\u8D44\u6E90\u505C\u6B62\u7EE7\u7EED\u6D3E\u53D1\u65B0\u4EFB\u52A1\u3002\u8BF7\u5148\u68C0\u67E5\u5173\u8054\u7684\u5B9A\u65F6\u4EFB\u52A1\u3002",
+          reset ? "\u5F53\u524D\u4E3B\u4F1A\u8BDD\u5C06\u88AB\u5F52\u6863\uFF0C\u672A\u4FDD\u5B58\u7684\u5DE5\u4F5C\u53EF\u80FD\u4E22\u5931\uFF1B\u72EC\u7ACB\u4EFB\u52A1\u548C\u957F\u671F\u8BB0\u5FC6\u4E0D\u53D7\u5F71\u54CD\u3002\u91CD\u7F6E\u540E\u65B0\u5F00\u542F\u7684\u4E3B\u4EFB\u52A1\u5C06\u6309\u5B9E\u9645\u8FD0\u884C\u6D88\u8017 Qoder Credits\u3002" : archiveBotWarningText(
+            original,
+            dash.bots,
+            dash.environments,
+            dash.activeSelection?.environmentId
+          ),
           reset ? "\u91CD\u7F6E\u4E3B\u4EFB\u52A1" : "\u5F52\u6863 Bot"
         ))
           return;
@@ -9728,12 +9853,23 @@
             },
             placeholder: editing ? "\u8F93\u5165\u540D\u79F0" : "\u7559\u7A7A\u4F7F\u7528 " + suggested
           }
-        )), editing && /* @__PURE__ */ React.createElement("label", null, "\u6A21\u578B ID", /* @__PURE__ */ React.createElement(
+        )), dash.models?.length > 0 ? /* @__PURE__ */ React.createElement("label", null, "\u6A21\u578B", /* @__PURE__ */ React.createElement(
+          "select",
+          {
+            "data-testid": "qoder-bot-model-select",
+            value: form.model,
+            onChange: (e) => change("model", e.target.value)
+          },
+          !editing && /* @__PURE__ */ React.createElement("option", { value: "" }, "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF0C\u63A8\u8350\uFF09"),
+          editing && form.model && form.model !== "auto" && !dash.models.some((m2) => m2.id === form.model) && /* @__PURE__ */ React.createElement("option", { value: form.model }, form.model, "\uFF08\u5F53\u524D\uFF09"),
+          editing && !dash.models.some((m2) => m2.id === "auto") && /* @__PURE__ */ React.createElement("option", { value: "auto" }, "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF0C\u63A8\u8350\uFF09"),
+          dash.models.filter((m2) => editing || m2.id !== "auto").map((m2) => /* @__PURE__ */ React.createElement("option", { key: m2.id, value: m2.id }, m2.id === "auto" ? "Auto\uFF08\u6309\u4EFB\u52A1\u81EA\u52A8\u8DEF\u7531\uFF0C\u63A8\u8350\uFF09" : m2.display_name && m2.display_name !== m2.id ? m2.display_name + " (" + m2.id + ")" : m2.id))
+        )) : editing && /* @__PURE__ */ React.createElement("label", null, "\u6A21\u578B ID", /* @__PURE__ */ React.createElement(
           "input",
           {
             value: form.model,
             onChange: (e) => change("model", e.target.value),
-            placeholder: "\u4F7F\u7528\u9ED8\u8BA4\u6A21\u578B"
+            placeholder: "\u9ED8\u8BA4 Auto\uFF08\u81EA\u52A8\u9009\u6A21\uFF09"
           }
         ))), duplicate && /* @__PURE__ */ React.createElement(Notice, { error: true }, "\u540D\u79F0\u5DF2\u88AB\u4F7F\u7528\uFF0C\u8BF7\u6362\u4E00\u4E2A\u540D\u79F0\u6216\u6253\u5F00\u73B0\u6709 Bot\u3002"), /* @__PURE__ */ React.createElement("label", { className: "qb-field" }, "\u804C\u8D23\u8BF4\u660E", /* @__PURE__ */ React.createElement(
           "textarea",
@@ -10273,6 +10409,8 @@
         const [timeoutMinutes, setTimeoutMinutes] = useDraft("timeout." + botId);
         const [budget, setBudget] = useDraft("budget." + botId);
         const [pins, savePins] = useDraft("pinned." + botId);
+        const [pinnedBots, savePinnedBots] = useDraft("pinned-bots");
+        const [pausing, setPausing] = React.useState(false);
         const [processed, saveProcessed] = useDraft("processed");
         const done = React.useMemo(() => new Set(processed.split(",").filter(Boolean)), [processed]);
         const [workspace, poll, workspaceError, syncedAt] = usePolling(
@@ -10311,7 +10449,7 @@
         const [, repaint] = React.useReducer((i) => i + 1, 0);
         const sending = submitting.has(scope);
         const label = connectionLabel(dash, bot, workspace, problem, sending, online);
-        const tone = connectionTone(dash, workspace, status, problem, online);
+        const tone = connectionTone(dash, workspace, status, problem, online, bot);
         const compact = width < 740;
         const view = !bot || section !== "workspace" || compact && mode === "split" ? "chat" : mode;
         const overlay = view === "desktop" || compact || view === "split" && width < 1e3;
@@ -10355,6 +10493,34 @@
           else toggleComputer();
           if (panel.current?.contains(e.target) || e.target.classList.contains("qb-sizer")) {
             root.current?.querySelector(".qb-computer-toggle")?.focus({ preventScroll: true });
+          }
+        }
+        function toggleBotPin(targetBot) {
+          if (!targetBot?.id) return;
+          const current = pinnedBots.split(",").filter(Boolean);
+          const isPinned = current.includes(targetBot.id);
+          const nextList = isPinned ? current.filter((id) => id !== targetBot.id) : [targetBot.id, ...current].slice(0, 50);
+          savePinnedBots(nextList.join(","));
+        }
+        async function togglePause(targetBot) {
+          if (!targetBot?.id || pausing) return;
+          const nextPaused = !targetBot.paused;
+          if (nextPaused && !await confirmAction(
+            "\u6682\u505C " + targetBot.name + "\uFF1F",
+            "\u6682\u505C\u540E\u4ECD\u53EF\u67E5\u770B\u5BF9\u8BDD\u5386\u53F2\u5E76\u4FDD\u7559\u8F93\u5165\u8349\u7A3F\uFF0C\u8FDB\u884C\u4E2D\u7684\u4EFB\u52A1\u4E0E 7\xD724 \u5B9A\u65F6\u8DDF\u8FDB\u5C06\u540C\u6B65\u6682\u505C\uFF1B\u968F\u65F6\u53EF\u70B9\u51FB\u300C\u6062\u590D\u300D\u7EE7\u7EED\u5DE5\u4F5C\u3002",
+            "\u6682\u505C Bot"
+          ))
+            return;
+          setPausing(true);
+          try {
+            const res = await apiAction(nextPaused ? "pauseBot" : "resumeBot", { botId: targetBot.id });
+            setSubmitted({ scope, id: Date.now(), bot: res.bot });
+            await retry();
+            notify("ok", (nextPaused ? "\u5DF2\u6682\u505C " : "\u5DF2\u6062\u590D ") + targetBot.name);
+          } catch (err) {
+            notify("err", err.message);
+          } finally {
+            setPausing(false);
           }
         }
         function choose(next) {
@@ -10442,6 +10608,8 @@
           setTimeoutMinutes,
           budget,
           setBudget,
+          togglePause,
+          pausing,
           files: uploads[scope] || [],
           setFiles: (list2) => setUploads((prev) => ({ ...prev, [scope]: list2 })),
           sending,
@@ -10481,6 +10649,8 @@
               attention: counts.inbox,
               items: tasks,
               loading: context.loading,
+              pinnedBots,
+              toggleBotPin,
               close: () => setDrawer(false)
             }
           ), /* @__PURE__ */ React.createElement("div", { className: "qb-sheet" }, view !== "desktop" && /* @__PURE__ */ React.createElement(
@@ -10491,6 +10661,8 @@
               go,
               bot,
               counts,
+              togglePause,
+              pausing,
               settings: () => show("settings")
             }
           ), (!online || problem || warnings.length > 0) && /* @__PURE__ */ React.createElement(Notice, { error: true, onRetry: retry }, !online ? "\u5F53\u524D\u7F51\u7EDC\u5DF2\u65AD\u5F00\uFF0C\u6062\u590D\u8FDE\u63A5\u540E\u5C06\u81EA\u52A8\u540C\u6B65" : problem ? label === "\u51ED\u8BC1\u5931\u6548" ? "\u51ED\u8BC1\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u914D\u7F6E\u8BBF\u95EE\u51ED\u8BC1\u6216\u66F4\u65B0 QODER_PAT" : "\u672A\u80FD\u540C\u6B65 \xB7 " + problem : warnings.join("\u3001") + "\u52A0\u8F7D\u5931\u8D25", " ", syncedAt && "\u4E0A\u6B21\u540C\u6B65 " + new Date(syncedAt).toLocaleTimeString(), label === "\u51ED\u8BC1\u5931\u6548" && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => show("auth") }, "\u914D\u7F6E\u51ED\u8BC1"), adopted && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => openTask(null) }, "\u8FD4\u56DE\u4E3B\u4EFB\u52A1")), missingApproval && !problem && ["workspace", "inbox"].includes(section) && /* @__PURE__ */ React.createElement("div", { className: "qb-notice", role: "status" }, /* @__PURE__ */ React.createElement(Icon, { name: "ShieldCheck" }), /* @__PURE__ */ React.createElement("span", null, "\u672C\u673A\u7F3A\u5C11\u5BA1\u6279\u8BE6\u60C5\u3002\u53EF\u5728\u539F\u5BA2\u6237\u7AEF\u5904\u7406\u540E\u91CD\u65B0\u540C\u6B65\uFF0C\u6216\u5728\u5BF9\u8BDD\u4E2D\u505C\u6B62\u672C\u6B21\u6267\u884C\u3002"), /* @__PURE__ */ React.createElement(Action, { onClick: retry }, "\u91CD\u65B0\u540C\u6B65")), notice && /* @__PURE__ */ React.createElement(Notice, { error: notice.type === "err", onClose: () => announce(null) }, notice.text), /* @__PURE__ */ React.createElement("div", { className: "qb-content", "data-layout": view }, /* @__PURE__ */ React.createElement(
@@ -10558,6 +10730,9 @@
               items: tasks,
               messages: workspace?.messages || [],
               locate,
+              togglePause,
+              toggleBotPin,
+              pinnedBots,
               configured: dash?.configured,
               onClose: close
             }

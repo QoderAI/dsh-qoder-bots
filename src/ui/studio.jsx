@@ -123,6 +123,8 @@ window.__ModuleLoader__.load({
       const [timeoutMinutes, setTimeoutMinutes] = useDraft('timeout.' + botId)
       const [budget, setBudget] = useDraft('budget.' + botId)
       const [pins, savePins] = useDraft('pinned.' + botId)
+      const [pinnedBots, savePinnedBots] = useDraft('pinned-bots')
+      const [pausing, setPausing] = React.useState(false)
       const [processed, saveProcessed] = useDraft('processed')
       const done = React.useMemo(() => new Set(processed.split(',').filter(Boolean)), [processed])
       const [workspace, poll, workspaceError, syncedAt] = usePolling(
@@ -163,7 +165,7 @@ window.__ModuleLoader__.load({
       const [, repaint] = React.useReducer((i) => i + 1, 0)
       const sending = submitting.has(scope)
       const label = connectionLabel(dash, bot, workspace, problem, sending, online)
-      const tone = connectionTone(dash, workspace, status, problem, online)
+      const tone = connectionTone(dash, workspace, status, problem, online, bot)
       const compact = width < 740
       const view = !bot || section !== 'workspace' || (compact && mode === 'split') ? 'chat' : mode
       const overlay = view === 'desktop' || compact || (view === 'split' && width < 1000)
@@ -215,6 +217,39 @@ window.__ModuleLoader__.load({
         else toggleComputer()
         if (panel.current?.contains(e.target) || e.target.classList.contains('qb-sizer')) {
           root.current?.querySelector('.qb-computer-toggle')?.focus({ preventScroll: true })
+        }
+      }
+      function toggleBotPin(targetBot) {
+        if (!targetBot?.id) return
+        const current = pinnedBots.split(',').filter(Boolean)
+        const isPinned = current.includes(targetBot.id)
+        const nextList = isPinned
+          ? current.filter((id) => id !== targetBot.id)
+          : [targetBot.id, ...current].slice(0, 50)
+        savePinnedBots(nextList.join(','))
+      }
+      async function togglePause(targetBot) {
+        if (!targetBot?.id || pausing) return
+        const nextPaused = !targetBot.paused
+        if (
+          nextPaused &&
+          !(await confirmAction(
+            '暂停 ' + targetBot.name + '？',
+            '暂停后仍可查看对话历史并保留输入草稿，进行中的任务与 7×24 定时跟进将同步暂停；随时可点击「恢复」继续工作。',
+            '暂停 Bot',
+          ))
+        )
+          return
+        setPausing(true)
+        try {
+          const res = await apiAction(nextPaused ? 'pauseBot' : 'resumeBot', { botId: targetBot.id })
+          setSubmitted({ scope, id: Date.now(), bot: res.bot })
+          await retry()
+          notify('ok', (nextPaused ? '已暂停 ' : '已恢复 ') + targetBot.name)
+        } catch (err) {
+          notify('err', err.message)
+        } finally {
+          setPausing(false)
         }
       }
       function choose(next) {
@@ -312,6 +347,8 @@ window.__ModuleLoader__.load({
         setTimeoutMinutes,
         budget,
         setBudget,
+        togglePause,
+        pausing,
         files: uploads[scope] || [],
         setFiles: (list) => setUploads((prev) => ({ ...prev, [scope]: list })),
         sending,
@@ -351,6 +388,8 @@ window.__ModuleLoader__.load({
                 attention={counts.inbox}
                 items={tasks}
                 loading={context.loading}
+                pinnedBots={pinnedBots}
+                toggleBotPin={toggleBotPin}
                 close={() => setDrawer(false)}
               />
             )}
@@ -362,6 +401,8 @@ window.__ModuleLoader__.load({
                   go={go}
                   bot={bot}
                   counts={counts}
+                  togglePause={togglePause}
+                  pausing={pausing}
                   settings={() => show('settings')}
                 />
               )}
@@ -474,6 +515,9 @@ window.__ModuleLoader__.load({
               items={tasks}
               messages={workspace?.messages || []}
               locate={locate}
+              togglePause={togglePause}
+              toggleBotPin={toggleBotPin}
+              pinnedBots={pinnedBots}
               configured={dash?.configured}
               onClose={close}
             />

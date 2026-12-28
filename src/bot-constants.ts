@@ -48,6 +48,9 @@ export const BOT_META_DEDICATED_ENV_ID = 'dsh_env_id'
 export const BOT_META_APPROVAL_MODE = 'dsh_approval_mode'
 export const BOT_META_VAULT_IDS = 'dsh_vault_ids'
 export const BOT_META_BROWSER_ENABLED = 'dsh_browser_enabled'
+export const BOT_META_PAUSED = 'dsh_bot_paused'
+export const BOT_META_PAUSED_ROUTINES = 'dsh_paused_routine_ids'
 
-/** Custom client-side tool injected into Managed Bots so they can conversationally manage 24/7 Cloud Routines. */
+/** Custom client-side tools injected into Managed Bots for 24/7 Cloud Routines and cross-Bot handoffs. */
 export const MANAGE_BOT_ROUTINE_TOOL = 'manage_bot_routine'
+export const DELEGATE_TO_BOT_TOOL = 'delegate_to_bot'

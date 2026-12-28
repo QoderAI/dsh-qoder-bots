@@ -1786,15 +1786,15 @@ describe('Dynamic /models catalog resolution for Bots, Multi-Bot Teams & Dreams'
     ])[0]).toBe('mode-qwen')
   })
 
-  it('retries POST /agents and POST /dreams with the next candidate if the server rejects the first automatic model choice', async () => {
+  it('prefers auto by default per official Qoder Bot policy and retries POST /agents and POST /dreams with the next candidate on rejection', async () => {
     const mock = await startMockQoder({
       environments: [{ id: 'env_1', name: 'Default', config: { type: 'cloud' } }],
       models: [
         { id: 'ultimate', display_name: 'Ultimate', is_enabled: true },
         { id: 'auto', display_name: 'Auto', is_enabled: true },
       ],
-      rejectAgentModels: ['ultimate'],
-      rejectDreamModels: ['auto'],
+      rejectAgentModels: ['auto'],
+      rejectDreamModels: ['ultimate'],
       stream: idleStream,
     })
     cleanups.push(mock.close)
@@ -1811,9 +1811,9 @@ describe('Dynamic /models catalog resolution for Bots, Multi-Bot Teams & Dreams'
     expect(res.stopReason).toBe('completed')
 
     const agentAttempts = mock.requests.filter(r => r.method === 'POST' && r.path === '/agents').map(r => r.body.model)
-    expect(agentAttempts).toEqual(['ultimate', 'auto'])
+    expect(agentAttempts).toEqual(['auto', 'ultimate'])
 
-    // Dream retry falls back from bot's `auto` (rejected on /dreams) to `ultimate`
+    // Dream retry falls back from bot's `ultimate` (rejected on /dreams) to `auto`
     const client = new QoderCloudClient({ baseURL: mock.baseURL, token: 'pt-test' })
     const manager = new BotManager({
       configured: () => ({ environmentId: 'env_1' }),
@@ -1830,7 +1830,7 @@ describe('Dynamic /models catalog resolution for Bots, Multi-Bot Teams & Dreams'
       pollIntervalMs: 25,
     }, AbortSignal.timeout(5_000))
     const dreamAttempts = mock.requests.filter(r => r.method === 'POST' && r.path === '/dreams').map(r => r.body.model)
-    expect(dreamAttempts).toEqual(['auto', 'ultimate'])
+    expect(dreamAttempts).toEqual(['ultimate', 'auto'])
   })
 
   it('matches explicit model by display_name, validates updateBotConfig, and preserves interactive existing-bot selection', async () => {

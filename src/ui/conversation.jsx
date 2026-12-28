@@ -14,6 +14,8 @@ const titles = {
   WebSearch: '搜索网页',
   TodoWrite: '更新清单',
   DeliverArtifacts: '交付文件',
+  manage_bot_routine: '管理定时任务',
+  delegate_to_bot: '转交其他 Bot',
   create_agent: '唤醒协作成员',
   send_message: '发送协作消息',
   wait_agent: '等待成员回复',

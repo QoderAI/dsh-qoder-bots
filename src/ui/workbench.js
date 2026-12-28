@@ -23,6 +23,34 @@ export function latestBot(current, update) {
   return current && update?.id === current.id && update.version >= (current.version ?? 0) ? update : current
 }
 
+export function botItems(bots, pins = '', query = '') {
+  const q = query.trim().toLowerCase()
+  const pinned = new Set((pins || '').split(',').filter(Boolean))
+  return (bots || [])
+    .map((b) => ({ ...b, pinned: pinned.has(b.id) }))
+    .filter((b) => !q || b.name.toLowerCase().includes(q))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+}
+
+export function formatQuoteText(selectedText, fallbackText) {
+  const picked = typeof selectedText === 'string' ? selectedText.trim() : ''
+  const target = picked || (typeof fallbackText === 'string' ? fallbackText.trim() : '')
+  return target ? '「' + target + '」' : ''
+}
+
+export function archiveBotWarningText(bot, bots = [], environments = [], activeEnvironmentId = '') {
+  const remainingCount = Array.isArray(bots) ? bots.filter((b) => b.id !== bot?.id).length : 0
+  if (remainingCount > 0) {
+    return '归档后此 Bot 将从工作台列表移除，关联的云端资源停止继续派发新任务。请先检查关联的定时任务。'
+  }
+  const envId = bot?.dedicatedEnvId || activeEnvironmentId
+  const env = Array.isArray(environments) ? environments.find((e) => e.id === envId) : null
+  if (env?.config?.type === 'self_hosted') {
+    return '当前是工作台中最后一个托管 Bot。归档后将停止继续派发任务与自动跟进；当前绑定的自托管（BYOC）/ 企业环境不会自动释放，归档前请确认所需交付产物已下载。'
+  }
+  return '注意：当前是工作台中最后一个托管 Bot！按 Qoder Bot 云电脑续存规则，删除全部 Bot 或账号连续 30 天无可用 Credits 时，托管云电脑将被回收释放且电脑内未导出的文件无法恢复（企业可信云电脑不自动释放）。请先在「云电脑 → 产物」下载需保留的文件。'
+}
+
 export function taskItems(tasks, pins, query = '', filter = 'all', sort = 'recent') {
   const q = query.trim().toLowerCase()
   const rank = (t) => Date.parse(t.updated_at || t.created_at) || 0

@@ -21,6 +21,8 @@ import {
   BOT_META_FLAG,
   BOT_META_LAST_DREAM_ID,
   BOT_META_MEMORY_STORE_ID,
+  BOT_META_PAUSED,
+  BOT_META_PAUSED_ROUTINES,
   BOT_META_PREV_MEMORY_STORE_ID,
   BOT_META_PRIMARY_SESSION_ID,
   BOT_META_TEAM_FLAG,
@@ -28,8 +30,13 @@ import {
   BOT_META_TEMPLATE,
   BOT_META_VAULT_IDS,
   BROWSER_TOOLSET,
+  DELEGATE_TO_BOT_TOOL,
   MANAGE_BOT_ROUTINE_TOOL,
 } from './bot-constants.ts'
+import {
+  DELEGATE_BOT_SYSTEM_INSTRUCTIONS,
+  DELEGATE_TO_BOT_CUSTOM_TOOL,
+} from './bot-handoff.ts'
 import {
   AGENT_TOOLSET,
   QoderCloudError,
@@ -62,13 +69,17 @@ export const DEFAULT_ENVIRONMENT_NAME = 'dsh-bots-default'
 /** Default bot template used when auto-provisioning the first bot. */
 export const DEFAULT_TEMPLATE_ID = 'general-coder'
 
-/** Preferred model ID when `model` is not explicitly configured and `ultimate` is available. */
-export const DEFAULT_BOT_MODEL = 'ultimate'
+/**
+ * Preferred model ID when `model` is not explicitly configured.
+ * Aligns with official Qoder Bot behavior: main conversations default to `auto`
+ * so the platform automatically routes tasks by complexity without over-spending Credits.
+ */
+export const DEFAULT_BOT_MODEL = 'auto'
 
-const PREFERRED_MODEL_IDS = [DEFAULT_BOT_MODEL, 'auto', 'performance', 'standard', 'fast', 'efficient'] as const
+const PREFERRED_MODEL_IDS = [DEFAULT_BOT_MODEL, 'ultimate', 'performance', 'standard', 'fast', 'efficient'] as const
 const PREFERRED_DISPLAY_PATTERNS: readonly RegExp[] = [
-  /\b(?:ultimate|ultra)\b|旗舰/i,
   /\bauto\b|自动/i,
+  /\b(?:ultimate|ultra)\b|旗舰/i,
   /\b(?:pro|performance)\b|高级/i,
   /\bstandard\b|基础/i,
 ]
@@ -106,6 +117,7 @@ export interface BotProfile {
   readonly skillIds: readonly string[]
   readonly isManagedBot: boolean
   readonly isTeam: boolean
+  readonly paused?: boolean
   readonly teamMemberIds?: readonly string[]
   readonly version?: number
 }
@@ -238,18 +250,20 @@ function matchCatalogModel(enabled: readonly ModelView[], requested: string): Mo
  *
  * - When `requested` is explicitly configured, match it against enabled catalog
  *   entries (by `id` or `display_name`) or fail with the account's available list.
- * - When `requested` is omitted, prefer `ultimate`, server `is_default`, `auto`
- *   and standard tier IDs, opaque `mode-*` tier display names (`旗舰` / `Auto` /
- *   `高级` / `基础`), and finally the first enabled general model.
+ * - When `requested` is omitted, prefer `auto` (matching Qoder Bot's official
+ *   Auto routing default), server `is_default`, standard tier IDs (`ultimate`,
+ *   `performance`, `standard`, `fast`, `efficient`), opaque `mode-*` tier
+ *   display names (`Auto` / `旗舰` / `高级` / `基础`), and finally the first
+ *   enabled general model.
  * - When `models` is empty (e.g. a gateway without `/models`), fall back to
- *   `requested` or `[ultimate, auto]`.
+ *   `requested` or `[auto, ultimate]`.
  */
 export function selectBotModels(models: readonly ModelView[], requested?: string | undefined): readonly string[] {
   const trimmed = requested?.trim()
   const explicit = trimmed !== undefined && trimmed.length > 0 ? trimmed : undefined
   const valid = models.filter(item => typeof item.id === 'string' && item.id.trim().length > 0)
   if (valid.length === 0) {
-    return explicit !== undefined ? [explicit] : [DEFAULT_BOT_MODEL, 'auto']
+    return explicit !== undefined ? [explicit] : [DEFAULT_BOT_MODEL, 'ultimate']
   }
   const enabled = valid.filter(item => item.is_enabled !== false)
   if (enabled.length === 0) {
@@ -332,6 +346,7 @@ export function toBotProfile(agent: AgentView): BotProfile {
     skillIds,
     isManagedBot: meta[BOT_META_FLAG] === 'true',
     isTeam,
+    ...meta[BOT_META_PAUSED] === 'true' ? { paused: true } : {},
     ...teamMemberIds.length > 0 ? { teamMemberIds } : {},
     ...agent.version !== undefined ? { version: agent.version } : {},
   }
@@ -365,7 +380,7 @@ function buildBotTools(options: {
   if (options.browserEnabled) {
     list.push({ type: BROWSER_TOOLSET })
   }
-  list.push(MANAGE_BOT_ROUTINE_CUSTOM_TOOL)
+  list.push(MANAGE_BOT_ROUTINE_CUSTOM_TOOL, DELEGATE_TO_BOT_CUSTOM_TOOL)
   return list as unknown as NonNullable<CreateAgentRequest['tools']>
 }
 
@@ -628,7 +643,7 @@ export class BotManager {
     const systemSections = [baseSystem]
     if (memoryStore !== undefined) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
     if (browserEnabled) systemSections.push(BROWSER_LIVE_INSTRUCTIONS)
-    systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS)
+    systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS, DELEGATE_BOT_SYSTEM_INSTRUCTIONS)
     const fullSystem = systemSections.join('\n\n')
     const avatar = input.avatar ?? tpl?.avatar ?? '🤖'
     const description = input.description ?? tpl?.description ?? 'Managed by DeepSeek Harness dsh-qoder-bots'
@@ -710,7 +725,7 @@ export class BotManager {
     const nextSkills = patch.skillIds ?? current.skillIds
     const tpl = current.templateId ? findBotTemplate(current.templateId) : undefined
 
-    const nextMeta: Record<string, string> = {
+    const nextMeta: Record<string, string | null> = {
       ...agent.metadata,
       [BOT_META_FLAG]: 'true',
       [BOT_META_DEFAULT_RUNTIME]: nextRuntime,
@@ -719,17 +734,17 @@ export class BotManager {
     }
     if (patch.dedicatedEnvId !== undefined) {
       if (patch.dedicatedEnvId.trim().length > 0) nextMeta[BOT_META_DEDICATED_ENV_ID] = patch.dedicatedEnvId.trim()
-      else delete nextMeta[BOT_META_DEDICATED_ENV_ID]
+      else nextMeta[BOT_META_DEDICATED_ENV_ID] = null
     }
     if (patch.vaultIds !== undefined) {
       if (nextVaults.length > 0) nextMeta[BOT_META_VAULT_IDS] = nextVaults.join(',')
-      else delete nextMeta[BOT_META_VAULT_IDS]
+      else nextMeta[BOT_META_VAULT_IDS] = null
     }
     if (patch.primarySessionId !== undefined) {
       if (patch.primarySessionId && patch.primarySessionId.trim().length > 0) {
         nextMeta[BOT_META_PRIMARY_SESSION_ID] = patch.primarySessionId.trim()
       } else {
-        delete nextMeta[BOT_META_PRIMARY_SESSION_ID]
+        nextMeta[BOT_META_PRIMARY_SESSION_ID] = null
       }
     }
 
@@ -896,8 +911,8 @@ export class BotManager {
   }
 
   /**
-   * Ensure a Managed Bot has the `manage_bot_routine` client-side tool and
-   * prompt instructions (smoothly upgrades Batch-1 bots on the fly!).
+   * Ensure a Managed Bot has the `manage_bot_routine` and `delegate_to_bot`
+   * client-side tools and prompt instructions (smoothly upgrades older bots on the fly!).
    */
   async ensureBotRoutineTool(
     client: QoderCloudClient,
@@ -909,20 +924,27 @@ export class BotManager {
     const hasRoutineTool = existingTools.some(
       t => t.type === 'custom' && t.name?.toLowerCase() === MANAGE_BOT_ROUTINE_TOOL,
     )
-    if (hasRoutineTool) return toBotProfile(agent)
+    const hasDelegateTool = existingTools.some(
+      t => t.type === 'custom' && t.name?.toLowerCase() === DELEGATE_TO_BOT_TOOL,
+    )
+    if (hasRoutineTool && hasDelegateTool) return toBotProfile(agent)
 
     const preservedTools = existingTools.length > 0
       ? [...existingTools]
       : [{ type: AGENT_TOOLSET }]
     const nextTools = [
       ...preservedTools,
-      MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
+      ...hasRoutineTool ? [] : [MANAGE_BOT_ROUTINE_CUSTOM_TOOL],
+      ...hasDelegateTool ? [] : [DELEGATE_TO_BOT_CUSTOM_TOOL],
     ] as unknown as NonNullable<UpdateAgentRequest['tools']>
 
-    const prevSystem = agent.system ?? ''
-    const nextSystem = prevSystem.includes(MANAGE_BOT_ROUTINE_TOOL)
-      ? prevSystem
-      : `${prevSystem}${prevSystem.length > 0 ? '\n\n' : ''}${ROUTINE_SYSTEM_INSTRUCTIONS}`
+    let nextSystem = agent.system ?? ''
+    if (!nextSystem.includes(MANAGE_BOT_ROUTINE_TOOL)) {
+      nextSystem = `${nextSystem}${nextSystem.length > 0 ? '\n\n' : ''}${ROUTINE_SYSTEM_INSTRUCTIONS}`
+    }
+    if (!nextSystem.includes(DELEGATE_TO_BOT_TOOL)) {
+      nextSystem = `${nextSystem}${nextSystem.length > 0 ? '\n\n' : ''}${DELEGATE_BOT_SYSTEM_INSTRUCTIONS}`
+    }
 
     const updated = await client.updateAgent(agent.id, {
       ...agent.version !== undefined ? { version: agent.version } : {},
@@ -930,6 +952,124 @@ export class BotManager {
       tools: nextTools,
     }, signal)
     return toBotProfile(updated)
+  }
+
+  /**
+   * Pause or resume a Managed Bot (official Qoder Bot lifecycle):
+   * - When `paused === true`: cancels any running/needs_approval sessions of the
+   *   Bot, pauses its active 24/7 Cloud Routines (recording their IDs for exact
+   *   restoration), and sets `metadata.dsh_bot_paused = "true"`. Historical
+   *   messages and drafts remain viewable while new sends are blocked.
+   * - When `paused === false`: unpauses routines paused by the Bot pause action
+   *   and clears `dsh_bot_paused`.
+   */
+  async setBotPaused(
+    client: QoderCloudClient,
+    botIdOrName: string,
+    paused: boolean,
+    options?: {
+      interruptSession?: ((sessionId: string) => Promise<void>) | undefined
+    },
+    signal?: AbortSignal,
+  ): Promise<{
+    bot: BotProfile
+    cancelledSessionIds: string[]
+    pausedRoutineIds: string[]
+    resumedRoutineIds: string[]
+  }> {
+    const trimmed = botIdOrName.trim()
+    let targetId = trimmed
+    if (!trimmed) {
+      const activeId = this.currentSelection().botId
+      if (!activeId) throw new Error('请选择要操作的 Bot')
+      targetId = activeId
+    } else if (!trimmed.startsWith('agent_')) {
+      const bots = await this.listBots(client, signal)
+      const hit = matchByIdOrName(bots, trimmed, 'bot')
+      if (typeof hit === 'string') throw new Error(`qoder-bots: ${hit}`)
+      targetId = hit.id
+    }
+
+    const cancelledSessionIds: string[] = []
+    const pausedRoutineIds: string[] = []
+    const resumedRoutineIds: string[] = []
+
+    if (paused) {
+      const initialAgent = await client.getAgent(targetId, signal)
+      const priorRecorded = (initialAgent.metadata?.[BOT_META_PAUSED_ROUTINES] ?? '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+
+      const sessions = (await client.listSessions({ agentId: targetId, limit: 50 }, signal).catch(() => ({ data: [] as SessionView[] }))).data
+      for (const sess of sessions) {
+        if (!sess.archived_at && ['running', 'rescheduling', 'needs_approval'].includes(sess.status)) {
+          if (options?.interruptSession) {
+            await options.interruptSession(sess.id).catch(() => {})
+          } else {
+            await client.cancelSession(sess.id, signal).catch(() => {})
+          }
+          cancelledSessionIds.push(sess.id)
+        }
+      }
+
+      const activeDeps = (await client.listDeployments({ agentId: targetId, status: 'active' }, signal).catch(() => ({ data: [] }))).data
+        .filter(d => !d.archived_at && d.status === 'active')
+      for (const dep of activeDeps) {
+        await client.pauseDeployment(dep.id, signal)
+        pausedRoutineIds.push(dep.id)
+      }
+
+      const mergedRoutineIds = [...new Set([...priorRecorded, ...pausedRoutineIds])]
+      const encodedRoutines = mergedRoutineIds.join(',').slice(0, 500)
+      const freshAgent = await client.getAgent(targetId, signal)
+      const nextMeta: Record<string, string> = {
+        ...freshAgent.metadata,
+        [BOT_META_FLAG]: 'true',
+        [BOT_META_PAUSED]: 'true',
+      }
+      if (encodedRoutines.length > 0) {
+        nextMeta[BOT_META_PAUSED_ROUTINES] = encodedRoutines
+      }
+
+      const updated = await client.updateAgent(targetId, {
+        ...freshAgent.version !== undefined ? { version: freshAgent.version } : {},
+        metadata: nextMeta,
+      }, signal)
+      return {
+        bot: toBotProfile(updated),
+        cancelledSessionIds,
+        pausedRoutineIds,
+        resumedRoutineIds,
+      }
+    }
+
+    const agent = await client.getAgent(targetId, signal)
+    const recordedRoutineIds = (agent.metadata?.[BOT_META_PAUSED_ROUTINES] ?? '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean)
+    for (const depId of recordedRoutineIds) {
+      const ok = await client.unpauseDeployment(depId, signal).then(() => true, () => false)
+      if (ok) resumedRoutineIds.push(depId)
+    }
+
+    const freshAgent = await client.getAgent(targetId, signal)
+    const nextMeta: Record<string, string | null> = {
+      ...freshAgent.metadata,
+      [BOT_META_PAUSED]: null,
+      [BOT_META_PAUSED_ROUTINES]: null,
+    }
+    const updated = await client.updateAgent(targetId, {
+      ...freshAgent.version !== undefined ? { version: freshAgent.version } : {},
+      metadata: nextMeta,
+    }, signal)
+    return {
+      bot: toBotProfile(updated),
+      cancelledSessionIds,
+      pausedRoutineIds,
+      resumedRoutineIds,
+    }
   }
 
   /**
@@ -1153,7 +1293,7 @@ export class BotManager {
 
     const systemSections = [baseCoordinatorSystem]
     if (memoryStore !== undefined) systemSections.push(MEMORY_AWARENESS_INSTRUCTIONS)
-    systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS)
+    systemSections.push(ROUTINE_SYSTEM_INSTRUCTIONS, DELEGATE_BOT_SYSTEM_INSTRUCTIONS)
 
     const description = input.description
       ?? `Multi-Bot Team (${resolvedMembers.map(m => `${m.avatar} ${m.name}`).join(' + ')})`
@@ -1181,6 +1321,7 @@ export class BotManager {
           tools: [
             { type: AGENT_TOOLSET },
             MANAGE_BOT_ROUTINE_CUSTOM_TOOL,
+            DELEGATE_TO_BOT_CUSTOM_TOOL,
           ],
           multiagent: {
             type: 'coordinator',
